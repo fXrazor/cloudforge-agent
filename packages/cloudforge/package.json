@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@cloudforge/agent-engine",
+  "version": "2.5.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/engine.ts"
+  },
+  "scripts": {
+    "build": "bun run script/build.ts",
+    "smoke": "bun run script/smoke.ts",
+    "test": "bun test --timeout 120000",
+    "typecheck": "bun check --no-script",
+    "typecheck:tsc": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@opencode/client": "workspace:*",
+    "@opencode/core": "workspace:*",
+    "@opencode/schema": "workspace:*",
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:"
+  }
+}

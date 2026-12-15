@@ -1,0 +1,188 @@
+export * as Engine from "./engine.js"
+
+import { spawn } from "node:child_process"
+import { randomBytes } from "node:crypto"
+import path from "node:path"
+import { createInterface } from "node:readline"
+
+// This module runs inside CloudForge's VS Code extension host, which is Node, not Bun, so it uses node: APIs only.
+
+/** Shell commands the engine refuses outright, whatever an agent, a project config or a saved approval says. */
+export const blockedShell = [
+  "terraform apply*",
+  "terraform destroy*",
+  "terraform import*",
+  "terraform state rm*",
+  "terraform state mv*",
+  "terraform state push*",
+  "terraform force-unlock*",
+  "tofu apply*",
+  "tofu destroy*",
+  "tofu import*",
+  "tofu state rm*",
+  "tofu state mv*",
+  "tofu state push*",
+  "tofu force-unlock*",
+  "terragrunt apply*",
+  "terragrunt destroy*",
+  "terragrunt run-all apply*",
+  "terragrunt run-all destroy*",
+  "* -auto-approve*",
+]
+
+/**
+ * The engine config CloudForge always applies. It turns off OpenCode's cloud features (sharing, updates, pairing and
+ * remote access, the OpenCode-hosted free models and web search) and blocks Terraform commands that change real
+ * infrastructure. Deploying stays in CloudForge's Deployment Center, behind its own confirmation.
+ */
+export function config() {
+  return {
+    update: "disable" as const,
+    share: "disabled" as const,
+    automations: false,
+    policies: [
+      ...blockedShell.map((command) => ({
+        action: "tool.use" as const,
+        resource: `shell:${command}`,
+        effect: "deny" as const,
+      })),
+      { action: "experimental.server.pair" as const, resource: "*", effect: "deny" as const },
+      { action: "provider.use" as const, resource: "opencode", effect: "deny" as const },
+      { action: "websearch.use" as const, resource: "opencode", effect: "deny" as const },
+    ],
+    permissions: [
+      { action: "read", resource: "*.tfstate", effect: "deny" },
+      { action: "read", resource: "*.tfstate.*", effect: "deny" },
+      { action: "read", resource: "*.tfstate.backup", effect: "deny" },
+    ],
+  }
+}
+
+export interface EnvironmentInput {
+  /** CloudForge's folder for engine data, such as `%LOCALAPPDATA%\CloudForge\agent`. */
+  readonly dataRoot: string
+  /** The per-launch server password; the engine removes it from what its own tools inherit. */
+  readonly password: string
+  /** The environment the engine starts from, normally the extension host's. */
+  readonly base?: NodeJS.ProcessEnv
+}
+
+/**
+ * The environment for one engine process. Every OpenCode folder (data, cache, config, state) moves under
+ * `dataRoot`, so CloudForge never reads or changes a separate OpenCode install on the same machine.
+ */
+export function environment(input: EnvironmentInput): NodeJS.ProcessEnv {
+  return {
+    ...input.base,
+    XDG_DATA_HOME: path.join(input.dataRoot, "data"),
+    XDG_CACHE_HOME: path.join(input.dataRoot, "cache"),
+    XDG_CONFIG_HOME: path.join(input.dataRoot, "config"),
+    XDG_STATE_HOME: path.join(input.dataRoot, "state"),
+    OPENCODE_CLIENT: "cloudforge",
+    OPENCODE_PASSWORD: input.password,
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(config()),
+    OPENCODE_DISABLE_AUTOUPDATE: "1",
+    OPENCODE_DISABLE_MODELS_FETCH: "1",
+    OPENCODE_DISABLE_FREE_MODELS: "1",
+    // A user's own Claude Code setup must not change what the CloudForge agent may do.
+    OPENCODE_DISABLE_CLAUDE_CODE: "1",
+    // Project opencode.json files could loosen CloudForge's rules, so only CloudForge's config applies.
+    OPENCODE_DISABLE_PROJECT_CONFIG: "1",
+  }
+}
+
+export interface StartInput {
+  /** The engine command, such as `["C:\\...\\cloudforge-agent.exe"]`, followed by any arguments before `serve`. */
+  readonly command: readonly [string, ...string[]]
+  readonly dataRoot: string
+  /** The folder the engine starts in. */
+  readonly cwd?: string
+  readonly base?: NodeJS.ProcessEnv
+  /** How long to wait for the engine to report its address. */
+  readonly timeoutMs?: number
+}
+
+export interface Running {
+  readonly url: string
+  /** HTTP headers that authorize a client, for example `OpenCode.make({ baseUrl: url, headers })`. */
+  readonly headers: Readonly<Record<string, string>>
+  readonly pid: number | undefined
+  /** Closes the engine's stdin, which stops it, and resolves when it has exited. */
+  readonly stop: () => Promise<void>
+}
+
+/**
+ * Starts the engine with `serve --stdio`. It listens on a free loopback port with a fresh password, prints
+ * `{"url": ...}` on its first line, and runs until its stdin closes, so it cannot outlive CloudForge. Port 0 matters:
+ * without it the engine takes OpenCode's default 4096 and cannot start beside a separate OpenCode install.
+ */
+export async function start(input: StartInput): Promise<Running> {
+  const password = randomBytes(32).toString("base64url")
+  const child = spawn(input.command[0], [...input.command.slice(1), "serve", "--stdio", "--port", "0"], {
+    cwd: input.cwd,
+    env: environment({ dataRoot: input.dataRoot, password, base: input.base ?? process.env }),
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  })
+  // "close" also fires when the spawn itself fails (a missing binary emits "error", then "close"), unlike "exit".
+  const exited = new Promise<void>((resolve) => child.once("close", () => resolve()))
+  const failed = new Promise<never>((_, reject) => child.once("error", reject))
+  const stderr: string[] = []
+  child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk.toString()))
+  const stop = async () => {
+    child.stdin.end()
+    await exited
+  }
+  const url = await Promise.race([firstUrl(child.stdout, exited, input.timeoutMs ?? 60_000), failed]).catch(
+    async (cause: Error) => {
+      child.kill()
+      await exited
+      throw new Error(`${cause.message}\n${stderr.join("").slice(-2000)}`.trim())
+    },
+  )
+  return {
+    url,
+    headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` },
+    pid: child.pid,
+    stop,
+  }
+}
+
+function firstUrl(stdout: NodeJS.ReadableStream, exited: Promise<void>, timeoutMs: number) {
+  return new Promise<string>((resolve, reject) => {
+    const lines = createInterface({ input: stdout })
+    const timer = setTimeout(
+      () => reject(new Error(`engine did not report its address within ${timeoutMs} ms`)),
+      timeoutMs,
+    )
+    // The reader stays attached after the address arrives, so later output keeps draining and never fills the pipe.
+    const settle = () => clearTimeout(timer)
+    void exited.then(() => {
+      settle()
+      reject(new Error("engine exited before reporting its address"))
+    })
+    lines.on("line", (line) => {
+      const url = parseUrl(line)
+      if (url === undefined) return
+      settle()
+      resolve(url)
+    })
+  })
+}
+
+/** Reads the `{"url": ...}` line `serve --stdio` prints; other output, such as logs, is skipped. */
+export function parseUrl(line: string) {
+  if (!line.startsWith("{")) return undefined
+  const value = json(line)
+  if (typeof value !== "object" || value === null || !("url" in value) || typeof value.url !== "string")
+    return undefined
+  return value.url
+}
+
+function json(line: string): unknown {
+  try {
+    return JSON.parse(line)
+  } catch {
+    return undefined
+  }
+}

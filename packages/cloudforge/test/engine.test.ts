@@ -1,0 +1,101 @@
+import { describe, expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import { OpenCode } from "@opencode/client"
+import { ManagedPolicy } from "@opencode/core/managed-policy"
+import { ConfigPolicy } from "@opencode/schema/config/policy"
+import { Engine } from "../src/engine"
+
+const cli = path.resolve(import.meta.dirname, "../../cli")
+
+describe("config", () => {
+  test("turns off OpenCode's cloud features", () => {
+    const config = Engine.config()
+    expect(config.update).toBe("disable")
+    expect(config.share).toBe("disabled")
+    expect(config.policies).toContainEqual({ action: "experimental.server.pair", resource: "*", effect: "deny" })
+    expect(config.policies).toContainEqual({ action: "provider.use", resource: "opencode", effect: "deny" })
+  })
+
+  test("blocks Terraform commands that change real infrastructure", () => {
+    const denied = Engine.config()
+      .policies.filter((policy) => policy.action === "tool.use" && policy.effect === "deny")
+      .map((policy) => policy.resource)
+    expect(denied).toContain("shell:terraform apply*")
+    expect(denied).toContain("shell:tofu destroy*")
+    expect(denied).toContain("shell:* -auto-approve*")
+  })
+})
+
+describe("policies", () => {
+  const policies = Engine.config().policies.map((policy) => ConfigPolicy.Info.make(policy))
+  const decide = (command: string) =>
+    ManagedPolicy.toolPolicy(policies, { action: "shell", resources: [command] })?.effect ?? "allow"
+
+  test("the engine's own policy matcher denies changes to real infrastructure", () => {
+    expect(decide("terraform apply")).toBe("deny")
+    expect(decide("terraform apply -auto-approve tfplan")).toBe("deny")
+    expect(decide("tofu destroy -target=azurerm_resource_group.main")).toBe("deny")
+    expect(decide("terragrunt run-all apply")).toBe("deny")
+    expect(decide("pulumi up -auto-approve")).toBe("deny")
+  })
+
+  test("leaves read-only Terraform commands to the normal permission prompts", () => {
+    expect(decide("terraform plan -out tfplan")).toBe("allow")
+    expect(decide("tofu validate")).toBe("allow")
+    expect(decide("terraform fmt -recursive")).toBe("allow")
+  })
+})
+
+describe("environment", () => {
+  test("keeps every engine folder under CloudForge's data root", () => {
+    const env = Engine.environment({ dataRoot: path.join("root", "agent"), password: "pw", base: { HOME: "/home/x" } })
+    expect(env.XDG_DATA_HOME).toBe(path.join("root", "agent", "data"))
+    expect(env.XDG_CONFIG_HOME).toBe(path.join("root", "agent", "config"))
+    expect(env.HOME).toBe("/home/x")
+    expect(env.OPENCODE_PASSWORD).toBe("pw")
+    expect(env.OPENCODE_DISABLE_PROJECT_CONFIG).toBe("1")
+    expect(JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? "{}")).toEqual(Engine.config())
+  })
+})
+
+describe("parseUrl", () => {
+  test("reads the address line and skips other output", () => {
+    expect(Engine.parseUrl('{"url":"http://127.0.0.1:4096"}')).toBe("http://127.0.0.1:4096")
+    expect(Engine.parseUrl("server listening")).toBeUndefined()
+    expect(Engine.parseUrl("{not json")).toBeUndefined()
+    expect(Engine.parseUrl('{"port":1}')).toBeUndefined()
+  })
+})
+
+describe("start", () => {
+  test("fails at once when the engine binary is missing", async () => {
+    const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-engine-"))
+    const missing = Engine.start({ command: [path.join(dataRoot, "no-such-engine")], dataRoot, timeoutMs: 60_000 })
+    await expect(missing).rejects.toThrow("ENOENT")
+    await rm(dataRoot, { recursive: true, force: true })
+  })
+
+  // Starts the real engine from source: one Bun process that loads the whole server, about 5 s locally.
+  test(
+    "serves the API behind its password and stops when CloudForge closes stdin",
+    async () => {
+      const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-engine-"))
+      const engine = await Engine.start({
+        command: [process.execPath, "run", "--cwd", cli, "src/index.ts"],
+        dataRoot,
+        cwd: dataRoot,
+      })
+      const client = OpenCode.make({ baseUrl: engine.url, headers: engine.headers })
+      const info = await client.server.info()
+      const anonymous = await fetch(new URL("/api/info", engine.url))
+      await engine.stop()
+      await rm(dataRoot, { recursive: true, force: true })
+      expect(new URL(engine.url).hostname).toBe("127.0.0.1")
+      expect(info).toBeDefined()
+      expect(anonymous.status).toBe(401)
+    },
+    { timeout: 90_000 },
+  )
+})
