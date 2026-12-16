@@ -1,0 +1,188 @@
+export * as Studio from "./studio.js"
+
+import { OpenCode } from "@opencode/client"
+import type { Engine } from "./engine.js"
+
+// The small, stable surface CloudForge AI Studio (a VS Code webview) needs from the engine. It runs in the
+// extension host, which is Node, and is bundled with the engine so the extension never depends on OpenCode's
+// wider client API directly.
+
+export interface Agent {
+  readonly id: string
+  readonly name: string
+  readonly description?: string
+}
+
+export interface Model {
+  readonly providerID: string
+  readonly id: string
+  readonly name: string
+}
+
+/** What the Studio panel draws. Every event names its session. */
+export type Event =
+  | { readonly type: "busy"; readonly sessionID: string }
+  | { readonly type: "idle"; readonly sessionID: string }
+  | { readonly type: "failed"; readonly sessionID: string; readonly message: string }
+  | { readonly type: "text"; readonly sessionID: string; readonly messageID: string; readonly delta: string }
+  | { readonly type: "reasoning"; readonly sessionID: string; readonly messageID: string; readonly delta: string }
+  | {
+      readonly type: "tool"
+      readonly sessionID: string
+      readonly id: string
+      readonly name?: string
+      readonly status: "started" | "running" | "done" | "failed"
+      readonly input?: unknown
+      readonly output?: string
+    }
+  | {
+      readonly type: "permission"
+      readonly sessionID: string
+      readonly id: string
+      readonly action: string
+      readonly resources: readonly string[]
+      readonly message?: string
+    }
+  | { readonly type: "disconnected"; readonly message: string }
+
+export function connect(engine: Pick<Engine.Running, "url" | "headers">, directory: string) {
+  const client = OpenCode.make({ baseUrl: engine.url, headers: { ...engine.headers } })
+  const location = { directory }
+  const names = new Map<string, string>()
+
+  return {
+    /** Agents a person can pick: primary agents that are not hidden, CloudForge's first. */
+    async agents(): Promise<Agent[]> {
+      const list = await client.agent.list({ location })
+      return list.data
+        .filter((agent) => agent.mode !== "subagent" && !agent.hidden)
+        .map((agent) => ({ id: String(agent.id), name: String(agent.name), description: agent.description }))
+        .toSorted((a, b) => rank(a.id) - rank(b.id))
+    },
+
+    async models(): Promise<{ readonly models: Model[]; readonly default?: Model }> {
+      const [list, chosen] = await Promise.all([client.model.list({ location }), client.model.default({ location })])
+      const shape = (model: { modelID: string; providerID: string; name: string }) => ({
+        providerID: String(model.providerID),
+        id: model.modelID,
+        name: model.name,
+      })
+      return { models: list.data.map(shape), default: chosen.data ? shape(chosen.data) : undefined }
+    },
+
+    async create(input: { readonly agent?: string; readonly model?: Model; readonly title?: string }) {
+      const session = await client.session.create({
+        location,
+        agent: input.agent,
+        title: input.title,
+        model: input.model ? { id: input.model.id, providerID: input.model.providerID } : undefined,
+      })
+      return { id: String(session.id) }
+    },
+
+    async prompt(sessionID: string, text: string) {
+      await client.session.prompt({ sessionID, text })
+    },
+
+    async switchAgent(sessionID: string, agent: string) {
+      await client.session.switchAgent({ sessionID, agent })
+    },
+
+    async switchModel(sessionID: string, model: Model) {
+      await client.session.switchModel({ sessionID, model: { id: model.id, providerID: model.providerID } })
+    },
+
+    async interrupt(sessionID: string) {
+      await client.session.interrupt({ sessionID })
+    },
+
+    async reply(sessionID: string, requestID: string, decision: "once" | "always" | "reject") {
+      await client.permission.reply({ sessionID, requestID, decision })
+    },
+
+    /** Streams engine events as Studio events until `signal` aborts. */
+    async events(listener: (event: Event) => void, signal: AbortSignal) {
+      try {
+        for await (const event of client.event.subscribe({ signal })) {
+          const mapped = translate(event, names)
+          if (mapped) listener(mapped)
+        }
+      } catch (error) {
+        if (!signal.aborted)
+          listener({ type: "disconnected", message: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }
+}
+
+export type Connection = ReturnType<typeof connect>
+
+const order = ["architect", "build", "plan", "teach"]
+
+function rank(id: string) {
+  const index = order.indexOf(id)
+  return index === -1 ? order.length : index
+}
+
+type Raw = { readonly type: string; readonly data?: unknown }
+
+/** Maps one engine event to a Studio event. `names` remembers tool names, which only the start event carries. */
+export function translate(event: Raw, names: Map<string, string>): Event | undefined {
+  const data = (event.data ?? {}) as Record<string, unknown> & { sessionID: string }
+  const sessionID = String(data.sessionID ?? "")
+  if (event.type === "session.execution.started") return { type: "busy", sessionID }
+  if (event.type === "session.execution.succeeded" || event.type === "session.execution.interrupted")
+    return { type: "idle", sessionID }
+  if (event.type === "session.execution.failed")
+    return { type: "failed", sessionID, message: String((data.error as { message?: string })?.message ?? "Failed") }
+  if (event.type === "session.text.delta" || event.type === "session.reasoning.delta")
+    return {
+      type: event.type === "session.text.delta" ? "text" : "reasoning",
+      sessionID,
+      messageID: String(data.assistantMessageID),
+      delta: String(data.delta),
+    }
+  if (event.type === "session.tool.input.started") {
+    names.set(String(data.id), String(data.name))
+    return { type: "tool", sessionID, id: String(data.id), name: String(data.name), status: "started" }
+  }
+  if (event.type === "session.tool.called")
+    return {
+      type: "tool",
+      sessionID,
+      id: String(data.id),
+      name: names.get(String(data.id)),
+      status: "running",
+      input: data.input,
+    }
+  if (event.type === "session.tool.success" || event.type === "session.tool.failed") {
+    const name = names.get(String(data.id))
+    names.delete(String(data.id))
+    const failed = event.type === "session.tool.failed"
+    return {
+      type: "tool",
+      sessionID,
+      id: String(data.id),
+      name,
+      status: failed ? "failed" : "done",
+      output: failed ? String((data.error as { message?: string })?.message ?? "") : text(data.content),
+    }
+  }
+  if (event.type === "permission.asked")
+    return {
+      type: "permission",
+      sessionID,
+      id: String(data.id),
+      action: String(data.action),
+      resources: Array.isArray(data.resources) ? data.resources.map(String) : [],
+      message: typeof data.message === "string" ? data.message : undefined,
+    }
+  return undefined
+}
+
+function text(content: unknown) {
+  if (!Array.isArray(content)) return undefined
+  return content
+    .flatMap((part: { type?: string; text?: string }) => (part.type === "text" && part.text ? [part.text] : []))
+    .join("\n")
+}

@@ -8,17 +8,17 @@ Nothing outside `packages/cloudforge` is changed, so upstream OpenCode merges st
 
 `src/engine.ts` is the only runtime code. It is plain Node so CloudForge's VS Code extension can import it.
 
-| Area | OpenCode default | CloudForge engine |
-| --- | --- | --- |
-| Process | `opencode serve` on port 4096, or a shared background service | `serve --stdio --port 0`: a free loopback port, a fresh password per launch, exits when CloudForge closes its stdin |
-| Data | `~/.local/share/opencode`, `~/.config/opencode` and so on | Everything under CloudForge's own folder (`XDG_*` set per launch), so a separate OpenCode install is never touched |
-| Updates | Self-updater | Off (`update: disable`, `OPENCODE_DISABLE_AUTOUPDATE`); CloudForge's installer ships the engine |
-| Sharing, pairing, remote access | Available | Off (`share: disabled`, `experimental.server.pair` denied) |
-| Hosted models and web search | OpenCode Zen free models, OpenCode web search | Off (`provider.use opencode` and `websearch.use opencode` denied, `OPENCODE_DISABLE_FREE_MODELS`) |
-| models.dev catalogue | Fetched at start | Bundled snapshot only (`OPENCODE_DISABLE_MODELS_FETCH`) |
-| Project `opencode.json`, `~/.claude` | Loaded | Not loaded, so a repository cannot loosen CloudForge's rules |
-| Terraform | Any shell command can be approved | `terraform`/`tofu`/`terragrunt` `apply`, `destroy`, `import`, state edits, `force-unlock` and any `-auto-approve` are denied by policy, which no agent rule or saved approval can override |
-| State files | Readable | `*.tfstate*` reads denied |
+| Area                                 | OpenCode default                                              | CloudForge engine                                                                                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Process                              | `opencode serve` on port 4096, or a shared background service | `serve --stdio --port 0`: a free loopback port, a fresh password per launch, exits when CloudForge closes its stdin                                                                        |
+| Data                                 | `~/.local/share/opencode`, `~/.config/opencode` and so on     | Everything under CloudForge's own folder (`XDG_*` set per launch), so a separate OpenCode install is never touched                                                                         |
+| Updates                              | Self-updater                                                  | Off (`update: disable`, `OPENCODE_DISABLE_AUTOUPDATE`); CloudForge's installer ships the engine                                                                                            |
+| Sharing, pairing, remote access      | Available                                                     | Off (`share: disabled`, `experimental.server.pair` denied)                                                                                                                                 |
+| Hosted models and web search         | OpenCode Zen free models, OpenCode web search                 | Off (`provider.use opencode` and `websearch.use opencode` denied, `OPENCODE_DISABLE_FREE_MODELS`)                                                                                          |
+| models.dev catalogue                 | Fetched at start                                              | Bundled snapshot only (`OPENCODE_DISABLE_MODELS_FETCH`)                                                                                                                                    |
+| Project `opencode.json`, `~/.claude` | Loaded                                                        | Not loaded, so a repository cannot loosen CloudForge's rules                                                                                                                               |
+| Terraform                            | Any shell command can be approved                             | `terraform`/`tofu`/`terragrunt` `apply`, `destroy`, `import`, state edits, `force-unlock` and any `-auto-approve` are denied by policy, which no agent rule or saved approval can override |
+| State files                          | Readable                                                      | `*.tfstate*` reads denied                                                                                                                                                                  |
 
 Deploying stays in CloudForge's Deployment Center, behind its own confirmation. Telemetry is off unless
 `OTEL_EXPORTER_OTLP_ENDPOINT` is set, as in upstream.
@@ -70,3 +70,19 @@ The fork tracks `anomalyco/opencode` `dev`. Monthly, with CloudForge's VS Code u
 OpenCode is MIT licensed (copyright opencode 2025; `packages/desktop` copyright Anomaly 2026). CloudForge's
 third-party notices must carry both notices. The product is called CloudForge AI Studio and does not use the
 OpenCode name or logo.
+
+## Studio API and bundles (phase C)
+
+`src/studio.ts` is the small surface CloudForge AI Studio uses from the extension host: agents, models, sessions,
+prompt, agent and model switch, interrupt, permission replies, and engine events mapped to Studio events (`busy`,
+`idle`, `failed`, `text`, `reasoning`, `tool`, `permission`). `Engine.start({ extras })` takes the plugin, local MCP
+servers (CloudForge's service with a scoped grant gives agents `submit_proposal`) and model providers.
+
+`bun run bundle` writes what ships next to the engine binary:
+
+- `dist/studio/cloudforge-agent-studio.cjs`: `Engine` and `Studio` for the extension host (Node, CommonJS).
+- `dist/plugin/`: CloudForge's plugin as one file plus its skills, loaded by the engine as a local plugin.
+- `dist/context/cloudforge-context-mcp.mjs`: the context graph MCP server for the Claude and Codex harnesses.
+
+`test/studio.test.ts` runs a real engine with the plugin against a fake OpenAI-compatible model that calls
+`cloudforge_brief` and answers, and checks the streamed events.

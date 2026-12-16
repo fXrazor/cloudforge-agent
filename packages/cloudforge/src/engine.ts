@@ -35,7 +35,7 @@ export const blockedShell = [
  * remote access, the OpenCode-hosted free models and web search) and blocks Terraform commands that change real
  * infrastructure. Deploying stays in CloudForge's Deployment Center, behind its own confirmation.
  */
-export function config(plugin?: PluginInput) {
+export function config(extras: Extras = {}) {
   return {
     update: "disable" as const,
     share: "disabled" as const,
@@ -55,8 +55,32 @@ export function config(plugin?: PluginInput) {
       { action: "read", resource: "*.tfstate.*", effect: "deny" },
       { action: "read", resource: "*.tfstate.backup", effect: "deny" },
     ],
-    ...(plugin ? { plugins: [{ package: plugin.dir, options: plugin.options ?? {} }] } : {}),
+    ...(extras.plugin ? { plugins: [{ package: extras.plugin.dir, options: extras.plugin.options ?? {} }] } : {}),
+    ...(extras.mcp
+      ? {
+          mcp: {
+            servers: Object.fromEntries(
+              Object.entries(extras.mcp).map(([name, server]) => [name, { type: "local" as const, ...server }]),
+            ),
+          },
+        }
+      : {}),
+    ...(extras.providers ? { providers: extras.providers } : {}),
   }
+}
+
+/** What CloudForge adds to the engine's config for one launch. */
+export interface Extras {
+  readonly plugin?: PluginInput
+  /**
+   * Local MCP servers, such as CloudForge's own service with a scoped grant
+   * (`{ cloudforge: { command: [service, "--mcp", "--grant", id] } }`), which gives agents `submit_proposal`.
+   */
+  readonly mcp?: Readonly<
+    Record<string, { readonly command: readonly string[]; readonly environment?: Record<string, string> }>
+  >
+  /** Model providers the user set up in CloudForge, in OpenCode's `providers` config shape. */
+  readonly providers?: Readonly<Record<string, unknown>>
 }
 
 /** CloudForge's own plugin (packages/cloudforge-plugin): context graph tools, grounded agents, Terraform edit guard. */
@@ -74,7 +98,7 @@ export interface EnvironmentInput {
   readonly password: string
   /** The environment the engine starts from, normally the extension host's. */
   readonly base?: NodeJS.ProcessEnv
-  readonly plugin?: PluginInput
+  readonly extras?: Extras
 }
 
 /**
@@ -90,7 +114,7 @@ export function environment(input: EnvironmentInput): NodeJS.ProcessEnv {
     XDG_STATE_HOME: path.join(input.dataRoot, "state"),
     OPENCODE_CLIENT: "cloudforge",
     OPENCODE_PASSWORD: input.password,
-    OPENCODE_CONFIG_CONTENT: JSON.stringify(config(input.plugin)),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(config(input.extras)),
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     OPENCODE_DISABLE_MODELS_FETCH: "1",
     OPENCODE_DISABLE_FREE_MODELS: "1",
@@ -110,7 +134,7 @@ export interface StartInput {
   readonly base?: NodeJS.ProcessEnv
   /** How long to wait for the engine to report its address. */
   readonly timeoutMs?: number
-  readonly plugin?: PluginInput
+  readonly extras?: Extras
 }
 
 export interface Running {
@@ -131,7 +155,7 @@ export async function start(input: StartInput): Promise<Running> {
   const password = randomBytes(32).toString("base64url")
   const child = spawn(input.command[0], [...input.command.slice(1), "serve", "--stdio", "--port", "0"], {
     cwd: input.cwd,
-    env: environment({ dataRoot: input.dataRoot, password, base: input.base ?? process.env, plugin: input.plugin }),
+    env: environment({ dataRoot: input.dataRoot, password, base: input.base ?? process.env, extras: input.extras }),
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   })
