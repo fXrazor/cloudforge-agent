@@ -1,0 +1,124 @@
+export * as Tools from "./tools.js"
+
+import type { Context } from "./context.js"
+import type { Graph } from "./graph.js"
+
+const kinds = [
+  "file",
+  "resource",
+  "data",
+  "module",
+  "variable",
+  "output",
+  "provider",
+  "diagnostic",
+  "area",
+  "skill",
+  "section",
+]
+const kindList = {
+  type: "array",
+  items: { type: "string", enum: kinds },
+  description: "Only return these kinds of node.",
+}
+const budget = { type: "integer", minimum: 200, maximum: 8000, description: "Most tokens to return." }
+
+/**
+ * One definition per retrieval tool, shared by the OpenCode plugin and the MCP server so every harness (OpenCode,
+ * Claude, Codex) sees the same names, words and limits.
+ */
+export const definitions = [
+  {
+    name: "cloudforge_brief",
+    description:
+      "Start here. A short map of the loaded CloudForge architecture: counts, providers, areas, most connected blocks, diagnostics and how many skills exist. Costs a few hundred tokens.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "cloudforge_search",
+    description:
+      "Find blocks, files, diagnostics, areas or skill sections by words, addresses or resource types (for example 'storage account', 'azurerm_subnet.app', 'private endpoint'). Returns one line per hit.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string" },
+        kinds: kindList,
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+        budget,
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cloudforge_node",
+    description:
+      "One block or node in full: location, what it uses, what uses it, and its Terraform text with secrets masked. Takes an address such as 'azurerm_subnet.app', 'var.location' or 'module.network'.",
+    inputSchema: {
+      type: "object",
+      properties: { ref: { type: "string" }, budget },
+      required: ["ref"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cloudforge_neighbors",
+    description:
+      "Blocks connected to one block, up to three hops away, one line each. Use it to see the impact of a change before proposing it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string" },
+        depth: { type: "integer", minimum: 1, maximum: 3 },
+        kinds: kindList,
+        budget,
+      },
+      required: ["ref"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cloudforge_path",
+    description: "How two blocks are connected through references, as a chain of addresses.",
+    inputSchema: {
+      type: "object",
+      properties: { from: { type: "string" }, to: { type: "string" } },
+      required: ["from", "to"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cloudforge_skill",
+    description:
+      "The skill sections that match a task (for example 'hub spoke peering', 'terraform test', 'module refactor'). Returns only the matching sections, not whole skills.",
+    inputSchema: {
+      type: "object",
+      properties: { query: { type: "string" }, budget },
+      required: ["query"],
+      additionalProperties: false,
+    },
+  },
+] as const
+
+export type Name = (typeof definitions)[number]["name"]
+
+export interface Args {
+  readonly query?: string
+  readonly kinds?: readonly Graph.Kind[]
+  readonly limit?: number
+  readonly budget?: number
+  readonly ref?: string
+  readonly depth?: number
+  readonly from?: string
+  readonly to?: string
+}
+
+export function call(context: Context.Instance, name: string, args: Args, seen?: Set<string>) {
+  if (name === "cloudforge_brief") return context.brief()
+  if (name === "cloudforge_search") return context.search({ ...args, query: args.query ?? "" })
+  if (name === "cloudforge_node") return context.node({ ...args, ref: args.ref ?? "" }, seen)
+  if (name === "cloudforge_neighbors") return context.neighbors({ ...args, ref: args.ref ?? "" })
+  if (name === "cloudforge_path") return context.path({ from: args.from ?? "", to: args.to ?? "" })
+  if (name === "cloudforge_skill") return context.skill({ ...args, query: args.query ?? "" }, seen)
+  return undefined
+}

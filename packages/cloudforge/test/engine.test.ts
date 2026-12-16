@@ -98,4 +98,35 @@ describe("start", () => {
     },
     { timeout: 90_000 },
   )
+
+  // Loads packages/cloudforge-plugin into a real engine and waits for its agents, as CloudForge Studio will.
+  test(
+    "loads CloudForge's plugin with its grounded agents",
+    async () => {
+      const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-engine-"))
+      const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
+      const engine = await Engine.start({
+        command: [process.execPath, "run", "--cwd", cli, "src/index.ts"],
+        dataRoot,
+        cwd: root,
+        plugin: {
+          dir: path.join(import.meta.dir, "../../cloudforge-plugin"),
+          options: { cache: path.join(dataRoot, "context", "graph.json") },
+        },
+      })
+      const client = OpenCode.make({ baseUrl: engine.url, headers: engine.headers })
+      const deadline = Date.now() + 60_000
+      const agents = async (): Promise<string[]> => {
+        const ids = (await client.agent.list()).data.map((agent) => String(agent.id))
+        if (ids.includes("architect") || Date.now() > deadline) return ids
+        await Bun.sleep(250)
+        return agents()
+      }
+      const ids = await agents()
+      await engine.stop()
+      await rm(dataRoot, { recursive: true, force: true })
+      expect(ids).toEqual(expect.arrayContaining(["architect", "teach", "reviewer", "build"]))
+    },
+    { timeout: 90_000 },
+  )
 })
