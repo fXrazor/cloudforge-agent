@@ -1,4 +1,6 @@
 import { describe, expect } from "bun:test"
+import { mkdtempSync, readFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { Agent } from "@opencode/core/agent"
 import { Plugin } from "@opencode/core/plugin"
@@ -16,9 +18,9 @@ import CloudForge, { guard } from "../index"
 const it = testEffect(PluginTestLayer)
 const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
 
-const load = Effect.fnUntraced(function* () {
+const load = Effect.fnUntraced(function* (extra: object = {}) {
   const host = yield* PluginHost.make(yield* Plugin.Service, "cloudforge")
-  yield* PluginPromise.fromPromise(CloudForge).effect({ ...host, options: { root } })
+  yield* PluginPromise.fromPromise(CloudForge).effect({ ...host, options: { root, ...extra } })
 })
 
 const call = (snapshot: Tool.Snapshot, name: string, input: object) =>
@@ -42,6 +44,23 @@ describe("CloudForge plugin", () => {
       expect(yield* call(snapshot, "cloudforge_skill", { query: "hub spoke peering" })).toContain(
         "cloudforge-topology-azure-hub-spoke",
       )
+    }),
+  )
+
+  it.live("pins canvas comments with the agent's name", () =>
+    Effect.gen(function* () {
+      const commentsFile = path.join(mkdtempSync(path.join(tmpdir(), "cf-plugin-comments-")), "comments.json")
+      yield* load({ commentsFile })
+      const snapshot = yield* (yield* Tool.Service).snapshot()
+      expect(
+        yield* call(snapshot, "cloudforge_comment", {
+          ref: "azurerm_subnet.app",
+          text: "No NSG here.",
+          severity: "risk",
+        }),
+      ).toContain("Pinned on the canvas")
+      const saved = JSON.parse(readFileSync(commentsFile, "utf8"))
+      expect(saved.comments[0]).toMatchObject({ target: "azurerm_subnet.app", author: "Architect", severity: "risk" })
     }),
   )
 

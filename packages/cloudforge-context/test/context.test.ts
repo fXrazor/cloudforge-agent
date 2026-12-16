@@ -181,3 +181,43 @@ function engine(): Graph.EngineContext {
     },
   }
 }
+
+describe("Comments", () => {
+  test("pins comments to real blocks only, replies, dedupes and lists them", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "cf-comments-"))
+    const commentsFile = path.join(dir, "comments.json")
+    const context = Context.open({ ...options, commentsFile })
+    const pinned = Tools.call(
+      context,
+      "cloudforge_comment",
+      { ref: "azurerm_subnet.app", text: "Add an NSG to this subnet.", severity: "warning" },
+      undefined,
+      "Architect",
+    )
+    expect(pinned).toContain("Pinned on the canvas")
+    expect(Tools.call(context, "cloudforge_comment", { ref: "azurerm_subnet.nope", text: "x" })).toContain(
+      "Not in the graph",
+    )
+    expect(
+      Tools.call(context, "cloudforge_comment", { ref: "azurerm_subnet.app", text: "Add an NSG to this subnet." }),
+    ).toContain("already on the canvas")
+    const saved = JSON.parse(readFileSync(commentsFile, "utf8"))
+    expect(saved.comments).toHaveLength(1)
+    expect(saved.comments[0]).toMatchObject({
+      target: "azurerm_subnet.app",
+      severity: "warning",
+      author: "Architect",
+      resolved: false,
+      line: 26,
+    })
+    const id = saved.comments[0].id
+    expect(Tools.call(context, "cloudforge_comment", { reply_to: id, text: "Done in the proposal." })).toContain(
+      "Replied",
+    )
+    const listed = Tools.call(context, "cloudforge_comments", { ref: "azurerm_subnet.app" }) ?? ""
+    expect(listed).toContain("1 open comments on azurerm_subnet.app")
+    expect(listed).toContain("Done in the proposal.")
+    expect(Tools.call(Context.open(options), "cloudforge_comments", {})).toContain("not available")
+    rmSync(dir, { recursive: true, force: true })
+  })
+})

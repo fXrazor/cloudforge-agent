@@ -48,8 +48,15 @@ MCP server for the Claude and Codex harnesses, which run under Node:
 
 ```sh
 bun run build   # dist/cloudforge-context-mcp.js
-node dist/cloudforge-context-mcp.js --root <terraform folder> --engine <context.json> --skills <dir> --cache <graph.json>
+node dist/cloudforge-context-mcp.js --root <terraform folder> --engine <context.json> --skills <dir> --cache <graph.json> [--comments <comments.json> --author Claude]
 ```
 
 `bun run measure -- <terraform folder> [skill folder]...` compares loading every file and skill with brief plus
 typical asks.
+
+## Canvas comments
+
+`cloudforge_comment` pins a note to a block on the Studio canvas (or replies to one) and `cloudforge_comments` lists
+them, including the ones people wrote. They live in one JSON file per architecture (`commentsFile`, `--comments`) that
+CloudForge Studio watches; see `src/comments.ts` for the format. A comment only lands on a block that exists in the
+graph, open comments are capped at 200, and comments never change Terraform or the architecture's undo history.
