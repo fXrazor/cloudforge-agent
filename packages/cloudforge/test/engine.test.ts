@@ -73,7 +73,8 @@ describe("start", () => {
   test("fails at once when the engine binary is missing", async () => {
     const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-engine-"))
     const missing = Engine.start({ command: [path.join(dataRoot, "no-such-engine")], dataRoot, timeoutMs: 60_000 })
-    await expect(missing).rejects.toThrow("ENOENT")
+    // Bun on Linux says ENOENT; Bun on Windows says "Executable not found in $PATH".
+    await expect(missing).rejects.toThrow(/ENOENT|not found/)
     await rm(dataRoot, { recursive: true, force: true })
   })
 

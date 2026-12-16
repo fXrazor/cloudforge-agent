@@ -35,7 +35,8 @@ describe("Studio", () => {
                 tiny: {
                   name: "Tiny",
                   capabilities: { tools: true, input: ["text"], output: ["text"] },
-                  limit: { context: 32768, output: 4096 },
+                  // Large enough that a longer system prompt (Windows paths, more skills) never triggers compaction.
+                  limit: { context: 200_000, output: 4096 },
                 },
               },
             },
