@@ -164,8 +164,10 @@
     "packages/cloudforge": {
       "name": "@cloudforge/agent-engine",
       "version": "2.5.1",
-      "devDependencies": {
+      "dependencies": {
         "@opencode/client": "workspace:*",
+      },
+      "devDependencies": {
         "@opencode/core": "workspace:*",
         "@opencode/schema": "workspace:*",
         "@tsconfig/bun": "catalog:",

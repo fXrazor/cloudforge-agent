@@ -109,9 +109,11 @@ describe("start", () => {
         command: [process.execPath, "run", "--cwd", cli, "src/index.ts"],
         dataRoot,
         cwd: root,
-        plugin: {
-          dir: path.join(import.meta.dir, "../../cloudforge-plugin"),
-          options: { cache: path.join(dataRoot, "context", "graph.json") },
+        extras: {
+          plugin: {
+            dir: path.join(import.meta.dir, "../../cloudforge-plugin"),
+            options: { cache: path.join(dataRoot, "context", "graph.json") },
+          },
         },
       })
       const client = OpenCode.make({ baseUrl: engine.url, headers: engine.headers })
