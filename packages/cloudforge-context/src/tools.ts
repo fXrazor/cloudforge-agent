@@ -2,6 +2,7 @@ export * as Tools from "./tools.js"
 
 import type { Context } from "./context.js"
 import type { Graph } from "./graph.js"
+import type { Rules } from "./rules.js"
 
 const kinds = [
   "file",
@@ -98,6 +99,35 @@ export const definitions = [
       additionalProperties: false,
     },
   },
+  {
+    name: "cloudforge_review",
+    description:
+      "Run CloudForge's rule packs (security, reliability, cost, naming, tagging for Azure, AWS and Google Cloud) over the architecture, one area, file or block. Use it for 'improve this architecture' and reviews: findings are facts from fixed rules, with file and line.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        categories: {
+          type: "array",
+          items: { type: "string", enum: ["security", "reliability", "cost", "naming", "tagging"] },
+          description: "Only these categories.",
+        },
+        ref: { type: "string", description: "A block address, area id (such as 'area:networking') or file name." },
+        budget,
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cloudforge_impact",
+    description:
+      "What-if: every block that depends on a block, directly or through others, and the files involved. Use it before proposing to change, rename or remove something.",
+    inputSchema: {
+      type: "object",
+      properties: { ref: { type: "string" }, depth: { type: "integer", minimum: 1, maximum: 6 }, budget },
+      required: ["ref"],
+      additionalProperties: false,
+    },
+  },
 ] as const
 
 export type Name = (typeof definitions)[number]["name"]
@@ -111,6 +141,7 @@ export interface Args {
   readonly depth?: number
   readonly from?: string
   readonly to?: string
+  readonly categories?: readonly Rules.Category[]
 }
 
 export function call(context: Context.Instance, name: string, args: Args, seen?: Set<string>) {
@@ -119,6 +150,8 @@ export function call(context: Context.Instance, name: string, args: Args, seen?:
   if (name === "cloudforge_node") return context.node({ ...args, ref: args.ref ?? "" }, seen)
   if (name === "cloudforge_neighbors") return context.neighbors({ ...args, ref: args.ref ?? "" })
   if (name === "cloudforge_path") return context.path({ from: args.from ?? "", to: args.to ?? "" })
+  if (name === "cloudforge_review") return context.review(args)
+  if (name === "cloudforge_impact") return context.impact({ ...args, ref: args.ref ?? "" })
   if (name === "cloudforge_skill") return context.skill({ ...args, query: args.query ?? "" }, seen)
   return undefined
 }
