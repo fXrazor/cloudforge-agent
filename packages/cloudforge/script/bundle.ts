@@ -2,8 +2,10 @@
 //   studio/cloudforge-agent-studio.cjs  Engine + Studio for the VS Code extension host (Node, CommonJS)
 //   plugin/index.js + plugin/skills/   CloudForge's OpenCode plugin, loaded by the engine as a local plugin
 //   context/cloudforge-context-mcp.mjs the context graph MCP server for the Claude and Codex harnesses (Node)
+//   THIRD-PARTY-NOTICES.txt            licences for the engine and the bundles (script/notices.ts)
 //
 //   bun run bundle
+import { $ } from "bun"
 import { cp, rm } from "node:fs/promises"
 import path from "node:path"
 
@@ -51,4 +53,5 @@ for (const build of builds) {
   if (!result.success) throw new AggregateError(result.logs, `Bundling ${build.entry} failed`)
 }
 await cp(path.join(plugin, "skills"), path.join(dist, "plugin", "skills"), { recursive: true })
+await $`bun run script/notices.ts`.cwd(dir)
 console.log(JSON.stringify({ dist, outputs: builds.map((build) => path.join(build.outdir, build.naming)) }, null, 2))
