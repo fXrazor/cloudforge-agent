@@ -3,6 +3,7 @@ export * as Context from "./context.js"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { Graph } from "./graph.js"
+import { Rules } from "./rules.js"
 import { Search } from "./search.js"
 
 export interface Options extends Graph.BuildInput {
@@ -14,7 +15,7 @@ export interface Options extends Graph.BuildInput {
 
 /** Roughly four characters per token for code and English. Budgets are in tokens. */
 const chars = 4
-const defaults = { search: 1500, node: 2500, skill: 2000, neighbors: 1200 }
+const defaults = { search: 1500, node: 2500, skill: 2000, neighbors: 1200, review: 2500, impact: 1500 }
 
 /**
  * The retrieval side of the context graph. The agent starts from `brief()` (a few hundred tokens) and pulls only
@@ -197,6 +198,74 @@ export function open(options: Options) {
       const chain = [to.id]
       while (chain[0] !== from.id) chain.unshift(previous.get(chain[0])!)
       return chain.join(" -> ")
+    },
+
+    /**
+     * Runs CloudForge's rule packs. With `ref` (a block, area or file) it checks only what that covers, so
+     * "review the network" costs a fraction of a full review.
+     */
+    review(input: { categories?: readonly Rules.Category[]; ref?: string; budget?: number }) {
+      const current = graph()
+      const scope = input.ref ? find(input.ref) : undefined
+      if (input.ref && !scope) return missing(input.ref)
+      const only = scope
+        ? new Set(
+            Graph.isBlock(scope.kind)
+              ? [scope.id]
+              : current.edges.filter((edge) => edge.to === scope.id).map((edge) => edge.from),
+          )
+        : undefined
+      const findings = Rules.review(current.nodes, { categories: input.categories, only })
+      const checked = current.nodes.filter((node) => node.kind === "resource" && (!only || only.has(node.id))).length
+      const counts = (["high", "medium", "low"] as const).map(
+        (severity) => `${findings.filter((finding) => finding.rule.severity === severity).length} ${severity}`,
+      )
+      return fit(
+        [
+          `Rule review of ${scope ? scope.id : current.name}: ${checked} resources checked, ${findings.length} findings (${counts.join(", ")}).`,
+          findings.length
+            ? "Each finding comes from a fixed CloudForge rule. Explain them and propose fixes; do not add findings of your own as facts."
+            : "No rule matched. Say so rather than inventing problems; you may still suggest design ideas, marked as suggestions.",
+          ...findings.map(
+            (finding) =>
+              `- [${finding.rule.severity} ${finding.rule.category}] ${finding.rule.id} ${finding.node.id}${finding.node.file && finding.node.line ? ` (${finding.node.file}:${finding.node.line})` : ""}: ${finding.message} Fix: ${finding.rule.fix}`,
+          ),
+        ],
+        input.budget ?? defaults.review,
+      )
+    },
+
+    /** What-if: everything that depends on a block, directly or through other blocks, and the files involved. */
+    impact(input: { ref: string; depth?: number; budget?: number }) {
+      const start = find(input.ref)
+      if (!start) return missing(input.ref)
+      const depth = Math.min(Math.max(input.depth ?? 3, 1), 6)
+      const reached = new Map<string, number>([[start.id, 0]])
+      Array.from({ length: depth }, (_, level) => level).forEach((level) =>
+        [...reached]
+          .filter((entry) => entry[1] === level)
+          .forEach(([id]) =>
+            edgesOf(id)
+              .filter((edge) => edge.to === id && (edge.kind === "references" || edge.kind === "depends_on"))
+              .forEach((edge) => {
+                if (!reached.has(edge.from)) reached.set(edge.from, level + 1)
+              }),
+          ),
+      )
+      const dependents = graph()
+        .nodes.filter((node) => reached.has(node.id) && node.id !== start.id)
+        .toSorted((a, b) => reached.get(a.id)! - reached.get(b.id)! || a.id.localeCompare(b.id))
+      const files = [...new Set([start, ...dependents].map((node) => node.file).filter(Boolean))]
+      const direct = dependents.filter((node) => reached.get(node.id) === 1)
+      return fit(
+        [
+          dependents.length
+            ? `Changing or removing ${start.id} affects ${dependents.length} blocks (${direct.length} directly) in ${files.length} files: ${files.join(", ")}.`
+            : `Nothing in the graph refers to ${start.id}; removing it breaks no references (other configurations or state may still use it).`,
+          ...dependents.map((node) => `${reached.get(node.id)} ${line(node)}`),
+        ],
+        input.budget ?? defaults.impact,
+      )
     },
 
     skill(input: { query: string; budget?: number }, seen?: Set<string>) {
