@@ -92,6 +92,36 @@ describe("Studio", () => {
     },
     { timeout: 90_000 },
   )
+
+  // An OpenAI key in the environment is not a ChatGPT subscription, and Claude needs an explicit connection.
+  test(
+    "lists Claude and ChatGPT accounts without counting environment keys",
+    async () => {
+      const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-accounts-"))
+      const engine = await Engine.start({
+        command: [process.execPath, "run", "--cwd", cli, "src/index.ts"],
+        dataRoot,
+        cwd: root,
+        base: { ...process.env, OPENAI_API_KEY: "sk-test-not-a-subscription" },
+      })
+      const studio = Studio.connect(engine, root)
+      const deadline = Date.now() + 60_000
+      const listed = async (): Promise<Studio.Account[]> => {
+        const list = await studio.accounts().catch(() => [])
+        if (list.length === 2 || Date.now() > deadline) return list
+        await Bun.sleep(250)
+        return listed()
+      }
+      const list = await listed()
+      await engine.stop()
+      await rm(dataRoot, { recursive: true, force: true })
+
+      expect(list.map((account) => account.id)).toEqual(["claude", "chatgpt"])
+      expect(list.find((account) => account.id === "chatgpt")).toMatchObject({ providerID: "openai", connected: false })
+      expect(list.find((account) => account.id === "claude")).toMatchObject({ providerID: "claude-agent" })
+    },
+    { timeout: 90_000 },
+  )
 })
 
 function fakeModel() {
