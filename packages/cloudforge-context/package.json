@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@cloudforge/context",
+  "version": "2.5.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mcp": "./src/mcp.ts"
+  },
+  "bin": {
+    "cloudforge-context": "./src/mcp.ts"
+  },
+  "scripts": {
+    "build": "bun build src/mcp.ts --target=node --outfile dist/cloudforge-context-mcp.js",
+    "measure": "bun run script/measure.ts",
+    "test": "bun test",
+    "typecheck": "bun check --no-script",
+    "typecheck:tsc": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:"
+  }
+}

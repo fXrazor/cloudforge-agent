@@ -1,0 +1,258 @@
+export * as Context from "./context.js"
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { Graph } from "./graph.js"
+import { Search } from "./search.js"
+
+export interface Options extends Graph.BuildInput {
+  /** Where the graph JSON is kept between runs. Without it the graph lives in memory only. */
+  readonly cache?: string
+  /** Reads the engine context again on refresh, so the graph follows Studio edits. */
+  readonly engineFile?: string
+}
+
+/** Roughly four characters per token for code and English. Budgets are in tokens. */
+const chars = 4
+const defaults = { search: 1500, node: 2500, skill: 2000, neighbors: 1200 }
+
+/**
+ * The retrieval side of the context graph. The agent starts from `brief()` (a few hundred tokens) and pulls only
+ * what a request needs with `search`, `node`, `neighbors`, `path` and `skill`. Every answer is cut to a token
+ * budget, and a `seen` set per conversation stops the same block body being sent twice.
+ */
+export function open(options: Options) {
+  const state = {
+    graph: load(options),
+    index: undefined as Search.Index | undefined,
+    adjacency: undefined as Map<string, Graph.Edge[]> | undefined,
+  }
+  const graph = () => {
+    const input = withEngine(options)
+    if (Graph.stamp(input) !== state.graph.stamp) {
+      state.graph = Graph.build(input)
+      state.index = undefined
+      state.adjacency = undefined
+      save(options, state.graph)
+    }
+    return state.graph
+  }
+  const index = () => {
+    const current = graph()
+    state.index ??= Search.index(current.nodes)
+    return state.index
+  }
+  const find = (ref: string) => {
+    const nodes = graph().nodes
+    const key = ref.trim()
+    return (
+      nodes.find((node) => node.id === key) ??
+      nodes.find((node) => node.label === key) ??
+      nodes.find((node) => node.id.toLowerCase() === key.toLowerCase()) ??
+      // Free words may resolve to the best hit; an address that does not exist must not resolve to a different one.
+      (/^[^\s]+\.[^\s]+$/.test(key) ? undefined : Search.query(index(), key)[0]?.node)
+    )
+  }
+  const missing = (ref: string) => {
+    const close = Search.query(index(), ref.replace(/[._:]+/g, " "))
+      .filter((hit) => Graph.isBlock(hit.node.kind))
+      .slice(0, 3)
+      .map((hit) => hit.node.id)
+    return `Not in the graph: ${ref}.${close.length ? ` Closest: ${close.join(", ")}.` : ""}`
+  }
+  const edgesOf = (id: string) => {
+    const current = graph()
+    state.adjacency ??= current.edges.reduce((all, edge) => {
+      all.set(edge.from, [...(all.get(edge.from) ?? []), edge])
+      all.set(edge.to, [...(all.get(edge.to) ?? []), edge])
+      return all
+    }, new Map<string, Graph.Edge[]>())
+    return state.adjacency.get(id) ?? []
+  }
+
+  return {
+    graph,
+
+    brief() {
+      const current = graph()
+      const count = (kind: Graph.Kind) => current.nodes.filter((node) => node.kind === kind).length
+      const degree = current.edges.reduce<Map<string, number>>((all, edge) => {
+        if (edge.kind !== "references" && edge.kind !== "depends_on") return all
+        all.set(edge.from, (all.get(edge.from) ?? 0) + 1)
+        all.set(edge.to, (all.get(edge.to) ?? 0) + 1)
+        return all
+      }, new Map())
+      const hubs = [...degree].toSorted((a, b) => b[1] - a[1]).slice(0, 5)
+      const diagnostics = current.nodes.filter((node) => node.kind === "diagnostic")
+      return [
+        `# ${current.name}${current.revision ? ` (revision ${current.revision.slice(0, 12)})` : ""}`,
+        `Source: ${current.source === "engine" ? "CloudForge engine graph" : "file scan (engine not connected; edges are syntactic)"}.`,
+        `Blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules, ${count("variable")} variables, ${count("output")} outputs, ${count("provider")} providers in ${count("file")} files.`,
+        `Providers: ${
+          current.nodes
+            .filter((node) => node.kind === "provider")
+            .map((node) => node.label.replace("provider.", ""))
+            .join(", ") || "none declared"
+        }.`,
+        "Areas:",
+        ...current.nodes
+          .filter((node) => node.kind === "area")
+          .map((node) => `- ${node.label} (${node.id}): ${node.summary}`),
+        hubs.length ? `Most connected: ${hubs.map(([id, value]) => `${id} (${value})`).join(", ")}.` : "",
+        diagnostics.length
+          ? `Diagnostics: ${diagnostics.length}. ${diagnostics
+              .slice(0, 3)
+              .map((node) => `${node.label} at ${node.file}:${node.line}: ${node.summary}`)
+              .join(" | ")}`
+          : "Diagnostics: none.",
+        `Skills: ${count("skill")} skills in ${count("section")} sections, fetched on demand with cloudforge_skill.`,
+        "Pull more with cloudforge_search, cloudforge_node, cloudforge_neighbors and cloudforge_path. Facts come from this graph only: if it is not here, say so.",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    },
+
+    search(input: { query: string; kinds?: readonly Graph.Kind[]; limit?: number; budget?: number }) {
+      const hits = Search.query(index(), input.query, input.kinds).slice(0, input.limit ?? 12)
+      return fit(
+        hits.map((hit) => line(hit.node)),
+        input.budget ?? defaults.search,
+        hits.length === 0
+          ? `No match for "${input.query}". Try other words, or cloudforge_brief for the areas.`
+          : undefined,
+      )
+    },
+
+    node(input: { ref: string; budget?: number }, seen?: Set<string>) {
+      const node = find(input.ref)
+      if (!node) return missing(input.ref)
+      const related = edgesOf(node.id)
+      const outgoing = related.filter((edge) => edge.from === node.id)
+      const incoming = related.filter((edge) => edge.to === node.id)
+      const sent = seen?.has(node.id) && node.body !== undefined
+      seen?.add(node.id)
+      return fit(
+        [
+          line(node),
+          node.file ? `Location: ${node.file}${node.line ? `:${node.line}-${node.endLine ?? node.line}` : ""}` : "",
+          outgoing.length ? `Uses: ${outgoing.map((edge) => `${edge.to} [${edge.kind}]`).join(", ")}` : "",
+          incoming.length ? `Used by: ${incoming.map((edge) => `${edge.from} [${edge.kind}]`).join(", ")}` : "",
+          sent ? "Body: already sent in this conversation." : node.body ? `\n${node.body}` : "",
+        ].filter(Boolean),
+        input.budget ?? defaults.node,
+      )
+    },
+
+    neighbors(input: { ref: string; depth?: number; kinds?: readonly Graph.Kind[]; budget?: number }) {
+      const start = find(input.ref)
+      if (!start) return missing(input.ref)
+      const depth = Math.min(Math.max(input.depth ?? 1, 1), 3)
+      const reached = new Map<string, number>([[start.id, 0]])
+      Array.from({ length: depth }, (_, level) => level).forEach((level) =>
+        [...reached]
+          .filter((entry) => entry[1] === level)
+          .forEach(([id]) =>
+            // Files and areas join everything to everything; walking through them would return the whole graph.
+            edgesOf(id)
+              .filter((edge) => edge.kind !== "in_area" && edge.kind !== "defined_in")
+              .forEach((edge) => {
+                const other = edge.from === id ? edge.to : edge.from
+                if (!reached.has(other)) reached.set(other, level + 1)
+              }),
+          ),
+      )
+      const nodes = graph().nodes.filter(
+        (node) =>
+          reached.has(node.id) && node.id !== start.id && (!input.kinds?.length || input.kinds.includes(node.kind)),
+      )
+      return fit(
+        [
+          `Around ${start.id} (depth ${depth}):`,
+          ...nodes
+            .toSorted((a, b) => reached.get(a.id)! - reached.get(b.id)!)
+            .map((node) => `${reached.get(node.id)} ${line(node)}`),
+        ],
+        input.budget ?? defaults.neighbors,
+      )
+    },
+
+    path(input: { from: string; to: string }) {
+      const from = find(input.from)
+      const to = find(input.to)
+      if (!from || !to) return missing(!from ? input.from : input.to)
+      const previous = new Map<string, string>([[from.id, ""]])
+      const queue = [from.id]
+      while (queue.length && !previous.has(to.id)) {
+        const id = queue.shift()!
+        edgesOf(id)
+          .filter((edge) => edge.kind === "references" || edge.kind === "depends_on")
+          .forEach((edge) => {
+            const other = edge.from === id ? edge.to : edge.from
+            if (previous.has(other)) return
+            previous.set(other, id)
+            queue.push(other)
+          })
+      }
+      if (!previous.has(to.id)) return `No connection between ${from.id} and ${to.id} through references.`
+      const chain = [to.id]
+      while (chain[0] !== from.id) chain.unshift(previous.get(chain[0])!)
+      return chain.join(" -> ")
+    },
+
+    skill(input: { query: string; budget?: number }, seen?: Set<string>) {
+      const hits = Search.query(index(), input.query, ["section", "skill"]).slice(0, 6)
+      if (!hits.length) return `No skill covers "${input.query}".`
+      const parts = hits.map((hit) => {
+        const sent = seen?.has(hit.node.id)
+        seen?.add(hit.node.id)
+        return sent
+          ? `## ${hit.node.label}\n(already sent in this conversation)`
+          : `## ${hit.node.label}\n${hit.node.body ?? hit.node.summary}`
+      })
+      return fit(parts, input.budget ?? defaults.skill)
+    },
+  }
+}
+
+export type Instance = ReturnType<typeof open>
+
+function withEngine(options: Options): Graph.BuildInput {
+  if (!options.engineFile || !existsSync(options.engineFile)) return options
+  return { ...options, engine: JSON.parse(readFileSync(options.engineFile, "utf8")) as Graph.EngineContext }
+}
+
+function load(options: Options) {
+  const input = withEngine(options)
+  if (options.cache && existsSync(options.cache)) {
+    const cached = JSON.parse(readFileSync(options.cache, "utf8")) as Graph.Info
+    if (cached.version === 1 && cached.stamp === Graph.stamp(input)) return cached
+  }
+  const built = Graph.build(input)
+  save(options, built)
+  return built
+}
+
+function save(options: Options, graph: Graph.Info) {
+  if (!options.cache) return
+  mkdirSync(path.dirname(options.cache), { recursive: true })
+  writeFileSync(options.cache, JSON.stringify(graph))
+}
+
+function line(node: Graph.Node) {
+  return `[${node.kind}] ${node.id}${node.file && node.line ? ` (${node.file}:${node.line})` : ""}: ${node.summary}`
+}
+
+/** Joins parts until the budget is spent, then says how much was left out so the agent can narrow its ask. */
+function fit(parts: readonly string[], budget: number, empty?: string) {
+  if (!parts.length) return empty ?? ""
+  const max = budget * chars
+  const kept = parts.reduce<string[]>((all, part) => {
+    const used = all.reduce((sum, item) => sum + item.length + 1, 0)
+    if (used >= max) return all
+    return [...all, used + part.length > max ? `${part.slice(0, max - used)}\n...` : part]
+  }, [])
+  const left = parts.length - kept.length
+  return left > 0
+    ? `${kept.join("\n")}\n(${left} more left out to stay within ${budget} tokens; narrow the query)`
+    : kept.join("\n")
+}

@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+export * as Mcp from "./mcp.js"
+
+import { createInterface } from "node:readline"
+import path from "node:path"
+import { Context } from "./context.js"
+import { Tools } from "./tools.js"
+
+/**
+ * A stdio MCP server over the context graph, for harnesses that are not OpenCode (the Claude Agent SDK and Codex in
+ * the Code OSS Agent Host). Newline-delimited JSON-RPC 2.0, tools only, read-only.
+ *
+ *   cloudforge-context --root <terraform folder> [--engine <context.json>] [--skills <dir>]... [--cache <graph.json>]
+ */
+export function serve(context: Context.Instance, input: NodeJS.ReadableStream, output: NodeJS.WritableStream) {
+  const seen = new Set<string>()
+  const send = (message: object) => output.write(`${JSON.stringify(message)}\n`)
+  const lines = createInterface({ input })
+  lines.on("line", (text) => {
+    const message = parse(text)
+    if (!message) return send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
+    if (message.id === undefined) return
+    const reply = (result: object) => send({ jsonrpc: "2.0", id: message.id, result })
+    if (message.method === "initialize")
+      return reply({
+        protocolVersion:
+          typeof message.params?.protocolVersion === "string" ? message.params.protocolVersion : "2025-06-18",
+        capabilities: { tools: {} },
+        serverInfo: { name: "cloudforge-context", version: "0.1.0" },
+        instructions: "Call cloudforge_brief first, then pull only what the task needs.",
+      })
+    if (message.method === "ping") return reply({})
+    if (message.method === "tools/list") return reply({ tools: Tools.definitions })
+    if (message.method === "tools/call") {
+      const text = Tools.call(
+        context,
+        String(message.params?.name),
+        (message.params?.arguments ?? {}) as Tools.Args,
+        seen,
+      )
+      if (text === undefined)
+        return send({ jsonrpc: "2.0", id: message.id, error: { code: -32602, message: "Unknown tool" } })
+      return reply({ content: [{ type: "text", text }], isError: false })
+    }
+    send({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "Method not found" } })
+  })
+  return lines
+}
+
+export function options(argv: readonly string[]): Context.Options {
+  const value = (flag: string) =>
+    argv.flatMap((arg, index) => (arg === flag && argv[index + 1] ? [argv[index + 1]] : []))
+  const root = path.resolve(value("--root")[0] ?? process.cwd())
+  return {
+    root,
+    engineFile: value("--engine")[0],
+    skillDirs: value("--skills"),
+    cache: value("--cache")[0],
+    name: value("--name")[0],
+  }
+}
+
+function parse(text: string) {
+  const value = json(text)
+  if (typeof value !== "object" || value === null) return undefined
+  return value as {
+    id?: string | number | null
+    method?: string
+    params?: Record<string, unknown> & { arguments?: unknown }
+  }
+}
+
+// A malformed line must answer with a parse error, not end the server.
+function json(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+if (import.meta.main) serve(Context.open(options(process.argv.slice(2))), process.stdin, process.stdout)
