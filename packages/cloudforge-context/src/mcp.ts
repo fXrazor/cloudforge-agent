@@ -8,11 +8,18 @@ import { Tools } from "./tools.js"
 
 /**
  * A stdio MCP server over the context graph, for harnesses that are not OpenCode (the Claude Agent SDK and Codex in
- * the Code OSS Agent Host). Newline-delimited JSON-RPC 2.0, tools only, read-only.
+ * the Code OSS Agent Host). Newline-delimited JSON-RPC 2.0, tools only. It reads the graph and, with --comments, also
+ * writes canvas comments; it never changes Terraform.
  *
  *   cloudforge-context --root <terraform folder> [--engine <context.json>] [--skills <dir>]... [--cache <graph.json>]
+ *                      [--comments <comments.json>] [--author <name>]
  */
-export function serve(context: Context.Instance, input: NodeJS.ReadableStream, output: NodeJS.WritableStream) {
+export function serve(
+  context: Context.Instance,
+  input: NodeJS.ReadableStream,
+  output: NodeJS.WritableStream,
+  author = "agent",
+) {
   const seen = new Set<string>()
   const send = (message: object) => output.write(`${JSON.stringify(message)}\n`)
   const lines = createInterface({ input })
@@ -37,6 +44,7 @@ export function serve(context: Context.Instance, input: NodeJS.ReadableStream, o
         String(message.params?.name),
         (message.params?.arguments ?? {}) as Tools.Args,
         seen,
+        author,
       )
       if (text === undefined)
         return send({ jsonrpc: "2.0", id: message.id, error: { code: -32602, message: "Unknown tool" } })
@@ -56,6 +64,7 @@ export function options(argv: readonly string[]): Context.Options {
     engineFile: value("--engine")[0],
     skillDirs: value("--skills"),
     cache: value("--cache")[0],
+    commentsFile: value("--comments")[0],
     name: value("--name")[0],
   }
 }
@@ -79,4 +88,8 @@ function json(text: string): unknown {
   }
 }
 
-if (import.meta.main) serve(Context.open(options(process.argv.slice(2))), process.stdin, process.stdout)
+if (import.meta.main) {
+  const argv = process.argv.slice(2)
+  const author = argv[argv.indexOf("--author") + 1]
+  serve(Context.open(options(argv)), process.stdin, process.stdout, argv.includes("--author") ? author : undefined)
+}

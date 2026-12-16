@@ -2,6 +2,7 @@ export * as Context from "./context.js"
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { Comments } from "./comments.js"
 import { Graph } from "./graph.js"
 import { Rules } from "./rules.js"
 import { Search } from "./search.js"
@@ -11,11 +12,13 @@ export interface Options extends Graph.BuildInput {
   readonly cache?: string
   /** Reads the engine context again on refresh, so the graph follows Studio edits. */
   readonly engineFile?: string
+  /** Comments pinned to blocks on the Studio canvas. Without it the comment tools say comments are off. */
+  readonly commentsFile?: string
 }
 
 /** Roughly four characters per token for code and English. Budgets are in tokens. */
 const chars = 4
-const defaults = { search: 1500, node: 2500, skill: 2000, neighbors: 1200, review: 2500, impact: 1500 }
+const defaults = { search: 1500, node: 2500, skill: 2000, neighbors: 1200, review: 2500, impact: 1500, comments: 1500 }
 
 /**
  * The retrieval side of the context graph. The agent starts from `brief()` (a few hundred tokens) and pulls only
@@ -265,6 +268,53 @@ export function open(options: Options) {
           ...dependents.map((node) => `${reached.get(node.id)} ${line(node)}`),
         ],
         input.budget ?? defaults.impact,
+      )
+    },
+
+    /**
+     * Pins a comment to a block on the Studio canvas, or replies to one. The block must exist in the graph, so a
+     * comment can never point at something the agent imagined.
+     */
+    comment(input: { ref?: string; text: string; severity?: Comments.Severity; replyTo?: string; author?: string }) {
+      if (!options.commentsFile) return "Canvas comments are not available in this session."
+      const author = input.author ?? "agent"
+      if (input.replyTo) {
+        const replied = Comments.reply(options.commentsFile, input.replyTo, { text: input.text, author })
+        return replied ? `Replied on the canvas:\n${Comments.format(replied)}` : `No comment ${input.replyTo}.`
+      }
+      if (!input.ref) return "Give ref (the block to comment on) or reply_to (a comment id)."
+      const target = find(input.ref)
+      if (!target) return missing(input.ref)
+      if (!Graph.isBlock(target.kind) && target.kind !== "file")
+        return `Comments go on blocks or files; ${target.id} is a ${target.kind}.`
+      const result = Comments.add(options.commentsFile, {
+        target: target.id,
+        file: target.file,
+        line: target.line,
+        text: input.text,
+        severity: input.severity,
+        author,
+      })
+      if ("error" in result) return result.error ?? ""
+      return result.duplicate
+        ? `That comment is already on the canvas:\n${Comments.format(result.comment)}`
+        : `Pinned on the canvas:\n${Comments.format(result.comment)}`
+    },
+
+    /** The comments on the canvas, including the ones people wrote, so the agent can answer them. */
+    comments(input: { ref?: string; resolved?: boolean; budget?: number }) {
+      if (!options.commentsFile) return "Canvas comments are not available in this session."
+      const target = input.ref ? find(input.ref) : undefined
+      if (input.ref && !target) return missing(input.ref)
+      const all = Comments.read(options.commentsFile).comments.filter(
+        (comment) => (input.resolved || !comment.resolved) && (!target || comment.target === target.id),
+      )
+      return fit(
+        [
+          `${all.length} ${input.resolved ? "" : "open "}comments${target ? ` on ${target.id}` : ""}.`,
+          ...all.map(Comments.format),
+        ],
+        input.budget ?? defaults.comments,
       )
     },
 

@@ -12,12 +12,15 @@ export interface Options {
   readonly skillDirs?: readonly string[]
   /** Where the context graph is cached between runs. */
   readonly cache?: string
+  /** Comments pinned to blocks on the Studio canvas (shared with CloudForge). Without it the comment tools are off. */
+  readonly commentsFile?: string
 }
 
 const grounding = `You are working on a CloudForge architecture (Terraform shown as a live diagram in CloudForge Studio).
 - Facts about the architecture come only from the cloudforge_* tools, which read CloudForge's engine graph. Start with cloudforge_brief.
 - Pull only what the task needs: cloudforge_search to find blocks, cloudforge_node for one block, cloudforge_neighbors and cloudforge_impact before changing anything, cloudforge_path to explain a connection, cloudforge_skill for guidance, cloudforge_review for rule-based findings. Do not read whole .tf files when a node answers the question.
 - For "improve", "review" or "what is wrong", run cloudforge_review first. Its findings are facts; your own ideas are suggestions and must be labelled as such.
+- The user works on the Studio canvas. When a point is about one block (a review finding, a question, a design note), pin it there with cloudforge_comment so the user sees it next to the resource; keep it to one or two sentences and repeat it in your answer. Read cloudforge_comments when the user mentions a comment, and answer their comments with reply_to.
 - If the graph does not have something, say so. Never invent resource addresses, attributes, regions or prices.
 - Terraform files change only through CloudForge proposals that the user reviews in Studio (the cloudforge_submit_proposal tool, when it is available). Do not edit .tf or .tfvars files, and never run terraform or tofu apply, destroy or import.`
 
@@ -43,7 +46,7 @@ Challenges: when the user asks for one, pick a real finding from cloudforge_revi
     mode: "subagent",
     description:
       "Reviews the architecture or a proposed change for security, reliability and Terraform hygiene, citing blocks by address.",
-    focus: `You are the Reviewer. Run cloudforge_review on the blocks or area you are asked about, then check their neighbours. Report each finding with the block address, file and line, why it matters, and the skill section behind it. Report nothing you cannot point to in the graph.`,
+    focus: `You are the Reviewer. Run cloudforge_review on the blocks or area you are asked about, then check their neighbours. Report each finding with the block address, file and line, why it matters, and the skill section behind it. Pin each high or medium finding on its block with cloudforge_comment (severity risk for high, warning for medium). Report nothing you cannot point to in the graph.`,
     edit: "deny",
   },
 } as const
@@ -66,6 +69,7 @@ export default Plugin.define({
       root: options.root ?? ctx.location.directory,
       engineFile: options.engineFile,
       cache: options.cache,
+      commentsFile: options.commentsFile,
       skillDirs: [path.join(import.meta.dir, "skills"), ...(options.skillDirs ?? [])],
     })
     // One `seen` set per session, so a block body or skill section is sent to a conversation once.
@@ -77,11 +81,13 @@ export default Plugin.define({
           name: definition.name,
           description: definition.description,
           input: definition.inputSchema,
-          options: { codemode: { idempotent: true } },
+          // Reads can run again after a suspend; a comment must not be pinned twice.
+          options: { codemode: { idempotent: !Tools.writes.has(definition.name) } },
           execute: async (input, call) => {
             const session = seen.get(call.sessionID) ?? new Set<string>()
             seen.set(call.sessionID, session)
-            return { content: Tools.call(context, definition.name, input as Tools.Args, session) ?? "" }
+            const author = agents[call.agent as keyof typeof agents]?.name ?? call.agent
+            return { content: Tools.call(context, definition.name, input as Tools.Args, session, author) ?? "" }
           },
         }),
       ),

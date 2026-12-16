@@ -1,5 +1,6 @@
 export * as Tools from "./tools.js"
 
+import type { Comments } from "./comments.js"
 import type { Context } from "./context.js"
 import type { Graph } from "./graph.js"
 import type { Rules } from "./rules.js"
@@ -128,7 +129,40 @@ export const definitions = [
       additionalProperties: false,
     },
   },
+  {
+    name: "cloudforge_comment",
+    description:
+      "Pin a comment to a block on the CloudForge Studio canvas, where the user sees it next to the resource, or reply to an existing comment. Use it to point at review findings, explain a design choice or ask the user about one block. It never changes Terraform. One short comment per block and topic.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", description: "The block address to comment on, such as 'azurerm_subnet.app'." },
+        text: { type: "string", description: "The comment, one or two sentences." },
+        severity: { type: "string", enum: ["info", "suggestion", "warning", "risk"] },
+        reply_to: { type: "string", description: "A comment id from cloudforge_comments, to reply instead." },
+      },
+      required: ["text"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cloudforge_comments",
+    description:
+      "The comments on the Studio canvas, from agents and from the user, with their replies. Check them when the user mentions a comment or asks you to look at the canvas.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", description: "Only comments on this block." },
+        resolved: { type: "boolean", description: "Include resolved comments." },
+        budget,
+      },
+      additionalProperties: false,
+    },
+  },
 ] as const
+
+/** Tools that write (comments). Everything else only reads the graph. */
+export const writes = new Set<string>(["cloudforge_comment"])
 
 export type Name = (typeof definitions)[number]["name"]
 
@@ -142,9 +176,13 @@ export interface Args {
   readonly from?: string
   readonly to?: string
   readonly categories?: readonly Rules.Category[]
+  readonly text?: string
+  readonly severity?: Comments.Severity
+  readonly reply_to?: string
+  readonly resolved?: boolean
 }
 
-export function call(context: Context.Instance, name: string, args: Args, seen?: Set<string>) {
+export function call(context: Context.Instance, name: string, args: Args, seen?: Set<string>, author?: string) {
   if (name === "cloudforge_brief") return context.brief()
   if (name === "cloudforge_search") return context.search({ ...args, query: args.query ?? "" })
   if (name === "cloudforge_node") return context.node({ ...args, ref: args.ref ?? "" }, seen)
@@ -152,6 +190,15 @@ export function call(context: Context.Instance, name: string, args: Args, seen?:
   if (name === "cloudforge_path") return context.path({ from: args.from ?? "", to: args.to ?? "" })
   if (name === "cloudforge_review") return context.review(args)
   if (name === "cloudforge_impact") return context.impact({ ...args, ref: args.ref ?? "" })
+  if (name === "cloudforge_comment")
+    return context.comment({
+      ref: args.ref,
+      text: args.text ?? "",
+      severity: args.severity,
+      replyTo: args.reply_to,
+      author,
+    })
+  if (name === "cloudforge_comments") return context.comments(args)
   if (name === "cloudforge_skill") return context.skill({ ...args, query: args.query ?? "" }, seen)
   return undefined
 }

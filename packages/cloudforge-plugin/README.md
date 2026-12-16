@@ -13,4 +13,4 @@ CloudForge's OpenCode plugin, loaded by `@cloudforge/agent-engine` through the `
 - Ships CloudForge's built-in skills in `skills/`, searched section by section rather than loaded whole. They are
   generated from `service/src/skills.rs` in cloudforge-backend; keep the two in step.
 
-Options (`ctx.options`): `root`, `engineFile`, `skillDirs`, `cache`. See `index.ts`.
+Options (`ctx.options`): `root`, `engineFile`, `skillDirs`, `cache`, `commentsFile` (canvas comments shared with CloudForge Studio). See `index.ts`.
