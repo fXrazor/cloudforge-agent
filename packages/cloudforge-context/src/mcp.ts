@@ -2,6 +2,7 @@
 export * as Mcp from "./mcp.js"
 
 import { createInterface } from "node:readline"
+import { existsSync } from "node:fs"
 import path from "node:path"
 import { Context } from "./context.js"
 import { Tools } from "./tools.js"
@@ -19,6 +20,7 @@ export function serve(
   input: NodeJS.ReadableStream,
   output: NodeJS.WritableStream,
   author = "agent",
+  authorized: () => boolean = () => true,
 ) {
   const seen = new Set<string>()
   const send = (message: object) => output.write(`${JSON.stringify(message)}\n`)
@@ -27,6 +29,7 @@ export function serve(
     const message = parse(text)
     if (!message) return send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
     if (message.id === undefined) return
+    if (!authorized()) return send({ jsonrpc: "2.0", id: message.id, error: { code: -32001, message: "Architecture access expired" } })
     const reply = (result: object) => send({ jsonrpc: "2.0", id: message.id, result })
     if (message.method === "initialize")
       return reply({
@@ -91,5 +94,10 @@ function json(text: string): unknown {
 if (import.meta.main) {
   const argv = process.argv.slice(2)
   const author = argv[argv.indexOf("--author") + 1]
-  serve(Context.open(options(argv)), process.stdin, process.stdout, argv.includes("--author") ? author : undefined)
+  const lease = argv.indexOf("--lease")
+  const file = argv[lease + 1]
+  const expiry = Number(argv[lease + 2])
+  const authorized = () => lease < 0 || (!!file && Date.now() < expiry && existsSync(file))
+  if (!authorized()) throw new Error("Architecture access expired")
+  serve(Context.open(options(argv)), process.stdin, process.stdout, argv.includes("--author") ? author : undefined, authorized)
 }

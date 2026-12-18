@@ -112,7 +112,8 @@ describe("Mcp", () => {
   test("lists and calls the shared tools over stdio", async () => {
     const input = new PassThrough()
     const output = new PassThrough()
-    const lines = Mcp.serve(Context.open(options), input, output)
+    let allowed = true
+    const lines = Mcp.serve(Context.open(options), input, output, "test", () => allowed)
     const replies: { id: number; result?: { tools?: unknown[]; content?: { text: string }[] }; error?: unknown }[] = []
     output.on("data", (chunk: Buffer) =>
       chunk
@@ -129,13 +130,17 @@ describe("Mcp", () => {
     send({ id: 4, method: "tools/call", params: { name: "nope", arguments: {} } })
     input.write("not json\n")
     await new Promise((resolve) => setImmediate(resolve))
+    allowed = false
+    send({ id: 5, method: "tools/call", params: { name: "cloudforge_brief" } })
+    await new Promise((resolve) => setImmediate(resolve))
     lines.close()
+    expect(replies.find((reply) => reply.id === 5)?.error).toBeDefined()
     expect(replies.find((reply) => reply.id === 2)?.result?.tools).toHaveLength(Tools.definitions.length)
     expect(replies.find((reply) => reply.id === 3)?.result?.content?.[0].text).toContain(
       "Azure region for every resource",
     )
     expect(replies.find((reply) => reply.id === 4)?.error).toBeDefined()
-    expect(replies).toHaveLength(5)
+    expect(replies).toHaveLength(6)
   })
 })
 
