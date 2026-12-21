@@ -91,8 +91,8 @@ export function open(options: Options) {
       return [
         `# ${current.name}${current.revision ? ` (revision ${current.revision.slice(0, 12)})` : ""}`,
         `Source: ${current.source === "engine" ? "CloudForge engine graph" : "file scan (engine not connected; edges are syntactic)"}.`,
-        `Blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules, ${count("variable")} variables, ${count("output")} outputs, ${count("provider")} providers in ${count("file")} files.`,
-        `Providers: ${
+        current.limited ? `Shared blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules.` : `Blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules, ${count("variable")} variables, ${count("output")} outputs, ${count("provider")} providers in ${count("file")} files.`,
+        current.limited ? "Provider declarations and file inventory were not shared." : `Providers: ${
           current.nodes
             .filter((node) => node.kind === "provider")
             .map((node) => node.label.replace("provider.", ""))
@@ -103,7 +103,7 @@ export function open(options: Options) {
           .filter((node) => node.kind === "area")
           .map((node) => `- ${node.label} (${node.id}): ${node.summary}`),
         hubs.length ? `Most connected: ${hubs.map(([id, value]) => `${id} (${value})`).join(", ")}.` : "",
-        diagnostics.length
+        current.limited ? "Diagnostics: not shared." : diagnostics.length
           ? `Diagnostics: ${diagnostics.length}. ${diagnostics
               .slice(0, 3)
               .map((node) => `${node.label} at ${node.file}:${node.line}: ${node.summary}`)

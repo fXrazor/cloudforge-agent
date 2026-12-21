@@ -226,3 +226,15 @@ describe("Comments", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 })
+
+test("limited MCP brief distinguishes withheld diagnostics and providers from absence", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "limited-"))
+  try {
+    const brief = Context.open({ root, engine: { limited: true, graph: { nodes: [], edges: [], diagnostics: [] } } }).brief()
+    expect(brief).toContain("Diagnostics: not shared")
+    expect(brief).not.toContain("none declared")
+    expect(brief).not.toContain("0 files")
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
