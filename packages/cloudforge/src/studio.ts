@@ -19,6 +19,42 @@ export interface Model {
   readonly name: string
 }
 
+/**
+ * Subscriptions a person can use in AI Studio besides CloudForge's own model bridge: Claude (the Claude Code login on
+ * this computer, run through the Claude Agent SDK with only the engine's tools) and ChatGPT (sign in with ChatGPT,
+ * which gives the Codex models). Either way the CloudForge agents, tools and edit guard stay the same.
+ */
+export type AccountID = "claude" | "chatgpt"
+
+export interface Account {
+  readonly id: AccountID
+  /** Engine provider whose models this account unlocks. */
+  readonly providerID: string
+  readonly name: string
+  readonly connected: boolean
+  /** Why a connected account cannot be used yet, and where to fix it. */
+  readonly problem?: { readonly message: string; readonly url?: string }
+}
+
+export interface SignIn {
+  readonly attemptID: string
+  readonly url: string
+  readonly instructions: string
+  /** `code`: the person pastes a code or redirect URL back; `auto`: the browser returns to the engine by itself. */
+  readonly mode: "auto" | "code"
+  readonly expires: number
+}
+
+export const accounts = {
+  claude: { integrationID: "claude-agent", methodID: "claude-login", providerID: "claude-agent", name: "Claude" },
+  chatgpt: {
+    integrationID: "openai",
+    methodID: "chatgpt-token-sharing",
+    providerID: "openai",
+    name: "ChatGPT (Codex)",
+  },
+} as const
+
 /** What the Studio panel draws. Every event names its session. */
 export type Event =
   | { readonly type: "busy"; readonly sessionID: string }
@@ -68,6 +104,76 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         name: model.name,
       })
       return { models: list.data.map(shape), default: chosen.data ? shape(chosen.data) : undefined }
+    },
+
+    /**
+     * Claude and ChatGPT as the engine sees them. ChatGPT counts only when signed in with ChatGPT: an OpenAI API key in
+     * the environment is not a subscription and must not route prompts by surprise.
+     */
+    async accounts(): Promise<Account[]> {
+      const list = await client.integration.list({ location })
+      return (Object.keys(accounts) as AccountID[]).map((id) => {
+        const spec = accounts[id]
+        const info = list.data.find((item) => String(item.id) === spec.integrationID)
+        const connections = (info?.connections ?? []).filter((connection) =>
+          id === "chatgpt" ? connection.type === "credential" && connection.method === "oauth" : true,
+        )
+        const status = connections.map((connection) => connection.status).find((item) => item !== undefined)
+        return {
+          id,
+          providerID: spec.providerID,
+          name: spec.name,
+          connected: connections.length > 0,
+          problem: status ? { message: status.message, url: status.url } : undefined,
+        }
+      })
+    },
+
+    /** Uses the Claude Code login on this computer (`claude auth login`); no key is stored by CloudForge. */
+    async connectClaude() {
+      await client.integration.connect.external({
+        location,
+        integrationID: accounts.claude.integrationID,
+        methodID: accounts.claude.methodID,
+      })
+    },
+
+    /** Starts "Sign in with ChatGPT". Open `url` in a browser, then poll `signInStatus` (or `completeSignIn` with a code). */
+    async signInChatGPT(): Promise<SignIn> {
+      const attempt = await client.integration.oauth.connect({
+        location,
+        integrationID: accounts.chatgpt.integrationID,
+        methodID: accounts.chatgpt.methodID,
+      })
+      return {
+        attemptID: String(attempt.data.attemptID),
+        url: attempt.data.url,
+        instructions: attempt.data.instructions,
+        mode: attempt.data.mode,
+        expires: attempt.data.time.expires,
+      }
+    },
+
+    async signInStatus(attemptID: string): Promise<{ readonly status: string; readonly message?: string }> {
+      const result = await client.integration.oauth.status({
+        location,
+        integrationID: accounts.chatgpt.integrationID,
+        attemptID,
+      })
+      return { status: result.data.status, message: "message" in result.data ? result.data.message : undefined }
+    },
+
+    async completeSignIn(attemptID: string, code?: string) {
+      await client.integration.oauth.complete({
+        location,
+        integrationID: accounts.chatgpt.integrationID,
+        attemptID,
+        code,
+      })
+    },
+
+    async cancelSignIn(attemptID: string) {
+      await client.integration.oauth.cancel({ location, integrationID: accounts.chatgpt.integrationID, attemptID })
     },
 
     async create(input: { readonly agent?: string; readonly model?: Model; readonly title?: string }) {

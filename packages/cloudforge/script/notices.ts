@@ -41,7 +41,10 @@ const body = external.flatMap((item) => [
 await Bun.write(path.join(dir, "dist", "THIRD-PARTY-NOTICES.txt"), [...header, ...body].join("\n"))
 console.log(`Wrote notices for ${external.length} packages.`)
 
-/** Visits a package and its runtime dependencies. Workspace packages are walked but not listed: they are this repo. */
+/**
+ * Visits a package and its runtime dependencies. Workspace packages are walked but not listed: they are this repo.
+ * Installed peer dependencies count too: the compiled executable bundles them (for example the Claude Agent SDK).
+ */
 function walk(packageDir: string, workspace: boolean) {
   const real = realpathSync(packageDir)
   if (visited.has(real)) return
@@ -55,14 +58,16 @@ function walk(packageDir: string, workspace: boolean) {
       text: licenseText(real),
     })
   }
-  Object.entries({ ...manifest.dependencies, ...manifest.optionalDependencies }).forEach(([name, spec]) => {
-    const location = resolve(real, name)
-    if (!location) return
-    walk(
-      location,
-      String(spec).startsWith("workspace:") || realpathSync(location).startsWith(path.join(repo, "packages")),
-    )
-  })
+  Object.entries({ ...manifest.peerDependencies, ...manifest.dependencies, ...manifest.optionalDependencies }).forEach(
+    ([name, spec]) => {
+      const location = resolve(real, name)
+      if (!location) return
+      walk(
+        location,
+        String(spec).startsWith("workspace:") || realpathSync(location).startsWith(path.join(repo, "packages")),
+      )
+    },
+  )
 }
 
 /** Node's lookup: `node_modules/<name>` in this folder or any parent, plus siblings in Bun's isolated store. */
