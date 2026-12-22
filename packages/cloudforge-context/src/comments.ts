@@ -31,6 +31,8 @@ export interface Comment {
   readonly createdAt: string
   readonly resolved: boolean
   readonly replies: readonly Reply[]
+  /** Canvas edits an agent proposes (see abilities.ts). Studio lists them with an Apply button; nothing changes before that. */
+  readonly edits?: readonly unknown[]
 }
 
 export interface File {
@@ -59,7 +61,15 @@ export function write(file: string, data: File) {
 
 export function add(
   file: string,
-  input: { target: string; file?: string; line?: number; text: string; severity?: Severity; author: string },
+  input: {
+    target: string
+    file?: string
+    line?: number
+    text: string
+    severity?: Severity
+    author: string
+    edits?: readonly unknown[]
+  },
 ) {
   const current = read(file)
   const text = input.text.trim().slice(0, maxText)
@@ -67,7 +77,7 @@ export function add(
   const same = current.comments.find(
     (comment) => !comment.resolved && comment.target === input.target && comment.text === text,
   )
-  if (same) return { comment: same, duplicate: true }
+  if (same && !input.edits) return { comment: same, duplicate: true }
   if (current.comments.filter((comment) => !comment.resolved).length >= limit)
     return { error: `There are already ${limit} open comments. Resolve some in Studio first.` as const }
   const comment: Comment = {
@@ -81,12 +91,13 @@ export function add(
     createdAt: new Date().toISOString(),
     resolved: false,
     replies: [],
+    edits: input.edits,
   }
   write(file, { version: 1, comments: [...current.comments, comment] })
   return { comment, duplicate: false }
 }
 
-export function reply(file: string, id: string, input: { text: string; author: string }) {
+export function reply(file: string, id: string, input: { text: string; author: string; edits?: readonly unknown[] }) {
   const current = read(file)
   const found = current.comments.find((comment) => comment.id === id)
   if (!found) return undefined
@@ -95,6 +106,7 @@ export function reply(file: string, id: string, input: { text: string; author: s
   const next: Comment = {
     ...found,
     replies: [...found.replies, { author: input.author, text, createdAt: new Date().toISOString() }],
+    edits: input.edits ?? found.edits,
   }
   write(file, { version: 1, comments: current.comments.map((comment) => (comment.id === id ? next : comment)) })
   return next
@@ -113,7 +125,7 @@ export function resolve(file: string, id: string, resolved = true) {
 export function format(comment: Comment) {
   const where = comment.file && comment.line ? ` (${comment.file}:${comment.line})` : ""
   const replies = comment.replies.map((item) => `\n    ${item.author}: ${item.text}`).join("")
-  return `- ${comment.id} [${comment.severity}${comment.resolved ? ", resolved" : ""}] ${comment.target}${where} by ${comment.author}: ${comment.text}${replies}`
+  return `- ${comment.id} [${comment.severity}${comment.resolved ? ", resolved" : ""}] ${comment.target}${where} by ${comment.author}: ${comment.text}${replies}${comment.edits?.length ? `\n    (${comment.edits.length} proposed changes wait for the user)` : ""}`
 }
 
 function valid(value: unknown): value is Comment {

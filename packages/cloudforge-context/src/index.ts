@@ -1,3 +1,4 @@
+export { Abilities } from "./abilities.js"
 export { Context } from "./context.js"
 export { Graph } from "./graph.js"
 export { Hcl } from "./hcl.js"

@@ -2,6 +2,7 @@ export * as Context from "./context.js"
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { Abilities } from "./abilities.js"
 import { Comments } from "./comments.js"
 import { Graph } from "./graph.js"
 import { Rules } from "./rules.js"
@@ -18,7 +19,16 @@ export interface Options extends Graph.BuildInput {
 
 /** Roughly four characters per token for code and English. Budgets are in tokens. */
 const chars = 4
-const defaults = { search: 1500, node: 2500, skill: 2000, neighbors: 1200, review: 2500, impact: 1500, comments: 1500 }
+const defaults = {
+  search: 1500,
+  node: 2500,
+  skill: 2000,
+  neighbors: 1200,
+  review: 2500,
+  impact: 1500,
+  comments: 1500,
+  canvas: 1800,
+}
 
 /**
  * The retrieval side of the context graph. The agent starts from `brief()` (a few hundred tokens) and pulls only
@@ -91,24 +101,30 @@ export function open(options: Options) {
       return [
         `# ${current.name}${current.revision ? ` (revision ${current.revision.slice(0, 12)})` : ""}`,
         `Source: ${current.source === "engine" ? "CloudForge engine graph" : "file scan (engine not connected; edges are syntactic)"}.`,
-        current.limited ? `Shared blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules.` : `Blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules, ${count("variable")} variables, ${count("output")} outputs, ${count("provider")} providers in ${count("file")} files.`,
-        current.limited ? "Provider declarations and file inventory were not shared." : `Providers: ${
-          current.nodes
-            .filter((node) => node.kind === "provider")
-            .map((node) => node.label.replace("provider.", ""))
-            .join(", ") || "none declared"
-        }.`,
+        current.limited
+          ? `Shared blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules.`
+          : `Blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules, ${count("variable")} variables, ${count("output")} outputs, ${count("provider")} providers in ${count("file")} files.`,
+        current.limited
+          ? "Provider declarations and file inventory were not shared."
+          : `Providers: ${
+              current.nodes
+                .filter((node) => node.kind === "provider")
+                .map((node) => node.label.replace("provider.", ""))
+                .join(", ") || "none declared"
+            }.`,
         "Areas:",
         ...current.nodes
           .filter((node) => node.kind === "area")
           .map((node) => `- ${node.label} (${node.id}): ${node.summary}`),
         hubs.length ? `Most connected: ${hubs.map(([id, value]) => `${id} (${value})`).join(", ")}.` : "",
-        current.limited ? "Diagnostics: not shared." : diagnostics.length
-          ? `Diagnostics: ${diagnostics.length}. ${diagnostics
-              .slice(0, 3)
-              .map((node) => `${node.label} at ${node.file}:${node.line}: ${node.summary}`)
-              .join(" | ")}`
-          : "Diagnostics: none.",
+        current.limited
+          ? "Diagnostics: not shared."
+          : diagnostics.length
+            ? `Diagnostics: ${diagnostics.length}. ${diagnostics
+                .slice(0, 3)
+                .map((node) => `${node.label} at ${node.file}:${node.line}: ${node.summary}`)
+                .join(" | ")}`
+            : "Diagnostics: none.",
         `Skills: ${count("skill")} skills in ${count("section")} sections, fetched on demand with cloudforge_skill.`,
         "Pull more with cloudforge_search, cloudforge_node, cloudforge_neighbors and cloudforge_path. Facts come from this graph only: if it is not here, say so.",
       ]
@@ -275,11 +291,24 @@ export function open(options: Options) {
      * Pins a comment to a block on the Studio canvas, or replies to one. The block must exist in the graph, so a
      * comment can never point at something the agent imagined.
      */
-    comment(input: { ref?: string; text: string; severity?: Comments.Severity; replyTo?: string; author?: string }) {
+    comment(input: {
+      ref?: string
+      text: string
+      severity?: Comments.Severity
+      replyTo?: string
+      author?: string
+      edits?: readonly unknown[]
+    }) {
       if (!options.commentsFile) return "Canvas comments are not available in this session."
       const author = input.author ?? "agent"
+      const wrong = input.edits === undefined ? undefined : Abilities.check(input.edits)
+      if (wrong) return `Nothing was posted. ${wrong}`
       if (input.replyTo) {
-        const replied = Comments.reply(options.commentsFile, input.replyTo, { text: input.text, author })
+        const replied = Comments.reply(options.commentsFile, input.replyTo, {
+          text: input.text,
+          author,
+          edits: input.edits,
+        })
         return replied ? `Replied on the canvas:\n${Comments.format(replied)}` : `No comment ${input.replyTo}.`
       }
       if (!input.ref) return "Give ref (the block to comment on) or reply_to (a comment id)."
@@ -294,11 +323,26 @@ export function open(options: Options) {
         text: input.text,
         severity: input.severity,
         author,
+        edits: input.edits,
       })
       if ("error" in result) return result.error ?? ""
       return result.duplicate
         ? `That comment is already on the canvas:\n${Comments.format(result.comment)}`
         : `Pinned on the canvas:\n${Comments.format(result.comment)}`
+    },
+
+    /** How to change the drawing: the edits of the Studio canvas that fit a request. */
+    canvas(input: { query?: string; budget?: number }) {
+      const found = Abilities.find(input.query ?? "")
+      if (!found.length)
+        return `${input.query ? `Nothing fits "${input.query}". ` : ""}The canvas can do: ${Abilities.names.join(", ")}. Search for one to see its inputs.`
+      return fit(
+        [
+          'Send these as `edits` on cloudforge_comment. The user sees each change on the canvas and applies it or not. Elements go by block address or by name; "this" is the commented block.',
+          ...found.map(Abilities.describe),
+        ],
+        input.budget ?? defaults.canvas,
+      )
     },
 
     /** The comments on the canvas, including the ones people wrote, so the agent can answer them. */
