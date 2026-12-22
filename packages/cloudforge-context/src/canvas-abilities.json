@@ -1458,7 +1458,7 @@
         "name": "stlogs",
         "in": "rg-production"
       },
-      "byHand": "Press / on the canvas",
+      "byHand": "Press / on the canvas, or paste Terraform on it or in the prompt bar",
       "terraform": true
     },
     {
