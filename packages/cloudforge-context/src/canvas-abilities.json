@@ -469,7 +469,7 @@
       "id": "ability:style",
       "kind": "ability",
       "label": "Style",
-      "about": "Changes the colours, border and text of drawings.",
+      "about": "Changes the colours, border and text of drawings. A container box, such as a network, only takes a fill and a border colour.",
       "words": "colour color fill background border font bold italic underline size look red green blue opacity align",
       "input": {
         "on": {
@@ -720,7 +720,7 @@
         "on": "this",
         "to": "front"
       },
-      "byHand": "Right-click, Layer"
+      "byHand": "Ctrl+] and Ctrl+[, or Arrange on the bar"
     },
     {
       "id": "ability:group",
@@ -2278,6 +2278,11 @@
     {
       "source": "ability:style",
       "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:container",
       "relation": "works on"
     },
     {
