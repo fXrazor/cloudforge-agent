@@ -1462,6 +1462,100 @@
       "terraform": true
     },
     {
+      "id": "ability:add_block",
+      "kind": "ability",
+      "label": "Add a cloud-neutral block",
+      "about": "Draws a block such as a database or a network before a cloud is chosen. It is a drawing until it is made real.",
+      "words": "new generic neutral any cloud agnostic placeholder vm database storage network",
+      "input": {
+        "block": {
+          "about": "What it stands for",
+          "type": "choice",
+          "choices": [
+            "network",
+            "subnet",
+            "vm",
+            "kubernetes",
+            "container",
+            "function",
+            "database",
+            "nosql",
+            "cache",
+            "storage",
+            "queue",
+            "balancer",
+            "firewall",
+            "secrets",
+            "identity",
+            "logs",
+            "registry"
+          ]
+        },
+        "name": {
+          "about": "Its name",
+          "type": "text",
+          "optional": true
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_block",
+        "block": "database",
+        "name": "Orders",
+        "near": "this"
+      },
+      "byHand": "More shapes, Any cloud"
+    },
+    {
+      "id": "ability:make_real",
+      "kind": "ability",
+      "label": "Make blocks real",
+      "about": "Turns cloud-neutral blocks, and those inside a network, into resources of one cloud. They keep their place and lines, and Terraform will build them.",
+      "words": "convert turn into real resource azure aws google cloud neutral block implement",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "cloud": {
+          "about": "Which cloud",
+          "type": "choice",
+          "choices": [
+            "azure",
+            "aws",
+            "gcp"
+          ]
+        }
+      },
+      "example": {
+        "do": "make_real",
+        "on": "this",
+        "cloud": "azure"
+      },
+      "byHand": "Select a block, Make real",
+      "terraform": true
+    },
+    {
       "id": "ability:set",
       "kind": "ability",
       "label": "Change a setting",
@@ -2459,6 +2553,36 @@
     {
       "source": "ability:add_resource",
       "target": "ability:connect",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:add_block",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_block",
+      "target": "ability:connect",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:add_block",
+      "target": "ability:make_real",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:make_real",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:make_real",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:make_real",
+      "target": "ability:set",
       "relation": "often followed by"
     },
     {
