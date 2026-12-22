@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { PassThrough } from "node:stream"
@@ -225,12 +225,38 @@ describe("Comments", () => {
     expect(Tools.call(Context.open(options), "cloudforge_comments", {})).toContain("not available")
     rmSync(dir, { recursive: true, force: true })
   })
+
+  test("looks up canvas edits and keeps proposed ones on the comment for the user to apply", () => {
+    const commentsFile = path.join(mkdtempSync(path.join(tmpdir(), "cf-edits-")), "comments.json")
+    const context = Context.open({ ...options, commentsFile })
+    expect(Tools.call(context, "cloudforge_canvas", { query: "connect this to the vm" })).toContain(
+      "connect: Draws a line",
+    )
+    expect(Tools.call(context, "cloudforge_canvas", { query: "change the name" })).toContain("rename:")
+    expect(Tools.call(context, "cloudforge_canvas", {})).toContain("add_lanes")
+    const post = (edits: readonly unknown[], more = {}) =>
+      Tools.call(context, "cloudforge_comment", { ref: "azurerm_subnet.app", text: "I would do this.", edits, ...more })
+    expect(post([{ do: "explode" }])).toContain('"explode" is not an edit')
+    expect(post([{ do: "connect", from: "this", colour: "red" }])).toContain('"to" is missing')
+    expect(post([])).toContain("at least one edit")
+    expect(existsSync(commentsFile)).toBe(false)
+    const edits = [{ do: "rename", on: "this", to: "snet-web" }]
+    expect(post(edits)).toContain("1 proposed changes wait for the user")
+    const saved = JSON.parse(readFileSync(commentsFile, "utf8")).comments[0]
+    expect(saved.edits).toEqual(edits)
+    const better = [{ do: "add_note", text: "Ask first", near: "this" }]
+    expect(post(better, { ref: undefined, reply_to: saved.id })).toContain("Replied")
+    expect(JSON.parse(readFileSync(commentsFile, "utf8")).comments[0].edits).toEqual(better)
+  })
 })
 
 test("limited MCP brief distinguishes withheld diagnostics and providers from absence", () => {
   const root = mkdtempSync(path.join(tmpdir(), "limited-"))
   try {
-    const brief = Context.open({ root, engine: { limited: true, graph: { nodes: [], edges: [], diagnostics: [] } } }).brief()
+    const brief = Context.open({
+      root,
+      engine: { limited: true, graph: { nodes: [], edges: [], diagnostics: [] } },
+    }).brief()
     expect(brief).toContain("Diagnostics: not shared")
     expect(brief).not.toContain("none declared")
     expect(brief).not.toContain("0 files")

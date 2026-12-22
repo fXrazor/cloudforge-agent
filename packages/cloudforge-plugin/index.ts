@@ -21,6 +21,7 @@ const grounding = `You are working on a CloudForge architecture (Terraform shown
 - Pull only what the task needs: cloudforge_search to find blocks, cloudforge_node for one block, cloudforge_neighbors and cloudforge_impact before changing anything, cloudforge_path to explain a connection, cloudforge_skill for guidance, cloudforge_review for rule-based findings. Do not read whole .tf files when a node answers the question.
 - For "improve", "review" or "what is wrong", run cloudforge_review first. Its findings are facts; your own ideas are suggestions and must be labelled as such.
 - The user works on the Studio canvas. When a point is about one block (a review finding, a question, a design note), pin it there with cloudforge_comment so the user sees it next to the resource; keep it to one or two sentences and repeat it in your answer. Read cloudforge_comments when the user mentions a comment, and answer their comments with reply_to.
+- When the user asks for a change to the drawing or a block (rename this, connect it to that, add a note, write its page), look the edit up with cloudforge_canvas and send it as edits on cloudforge_comment. Say that it waits for their Apply; never say it is done.
 - If the graph does not have something, say so. Never invent resource addresses, attributes, regions or prices.
 - Terraform files change only through CloudForge proposals that the user reviews in Studio (the cloudforge_submit_proposal tool, when it is available). Do not edit .tf or .tfvars files, and never run terraform or tofu apply, destroy or import.`
 

@@ -132,7 +132,7 @@ export const definitions = [
   {
     name: "cloudforge_comment",
     description:
-      "Pin a comment to a block on the CloudForge Studio canvas, where the user sees it next to the resource, or reply to an existing comment. Use it to point at review findings, explain a design choice or ask the user about one block. It never changes Terraform. One short comment per block and topic.",
+      "Pin a comment to a block on the CloudForge Studio canvas, where the user sees it next to the resource, or reply to an existing comment. Use it to point at review findings, explain a design choice or ask the user about one block. It never changes Terraform. One short comment per block and topic. To change the drawing or the design (rename, connect, move, style, add, document), send `edits` from cloudforge_canvas with it: the user sees every change and applies them with one button.",
     inputSchema: {
       type: "object",
       properties: {
@@ -140,8 +140,33 @@ export const definitions = [
         text: { type: "string", description: "The comment, one or two sentences." },
         severity: { type: "string", enum: ["info", "suggestion", "warning", "risk"] },
         reply_to: { type: "string", description: "A comment id from cloudforge_comments, to reply instead." },
+        edits: {
+          type: "array",
+          maxItems: 60,
+          items: {
+            type: "object",
+            properties: { do: { type: "string" } },
+            required: ["do"],
+            additionalProperties: true,
+          },
+          description:
+            'Changes to propose, such as [{"do":"connect","from":"this","to":"azurerm_linux_virtual_machine.web"}]. Look the edits up with cloudforge_canvas first.',
+        },
       },
       required: ["text"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cloudforge_canvas",
+    description:
+      "Look up how to change the drawing on the CloudForge Studio canvas: every edit it knows, with inputs and an example. Search in plain words, such as 'connect two blocks', 'sticky note' or 'swimlanes'; leave query out for the full list. It changes nothing.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "What you want to change, or the name of an edit." },
+        budget,
+      },
       additionalProperties: false,
     },
   },
@@ -180,6 +205,7 @@ export interface Args {
   readonly severity?: Comments.Severity
   readonly reply_to?: string
   readonly resolved?: boolean
+  readonly edits?: readonly unknown[]
 }
 
 export function call(context: Context.Instance, name: string, args: Args, seen?: Set<string>, author?: string) {
@@ -197,7 +223,9 @@ export function call(context: Context.Instance, name: string, args: Args, seen?:
       severity: args.severity,
       replyTo: args.reply_to,
       author,
+      edits: args.edits,
     })
+  if (name === "cloudforge_canvas") return context.canvas(args)
   if (name === "cloudforge_comments") return context.comments(args)
   if (name === "cloudforge_skill") return context.skill({ ...args, query: args.query ?? "" }, seen)
   return undefined

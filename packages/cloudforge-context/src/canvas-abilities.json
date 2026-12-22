@@ -1,0 +1,2560 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "element:resource",
+      "kind": "element",
+      "label": "resource",
+      "about": "A cloud resource, written to Terraform"
+    },
+    {
+      "id": "element:container",
+      "kind": "element",
+      "label": "container",
+      "about": "A resource that others sit in, such as a virtual network"
+    },
+    {
+      "id": "element:shape",
+      "kind": "element",
+      "label": "shape",
+      "about": "A drawn shape"
+    },
+    {
+      "id": "element:note",
+      "kind": "element",
+      "label": "note",
+      "about": "A sticky note"
+    },
+    {
+      "id": "element:text",
+      "kind": "element",
+      "label": "text",
+      "about": "Loose text"
+    },
+    {
+      "id": "element:frame",
+      "kind": "element",
+      "label": "frame",
+      "about": "A frame, which is a section of the document"
+    },
+    {
+      "id": "element:card",
+      "kind": "element",
+      "label": "card",
+      "about": "A documentation card"
+    },
+    {
+      "id": "element:mind",
+      "kind": "element",
+      "label": "mind",
+      "about": "A mind map node"
+    },
+    {
+      "id": "element:line",
+      "kind": "element",
+      "label": "line",
+      "about": "A line between two elements"
+    },
+    {
+      "id": "element:design",
+      "kind": "element",
+      "label": "design",
+      "about": "The whole design"
+    },
+    {
+      "id": "ability:rename",
+      "kind": "ability",
+      "label": "Rename",
+      "about": "Changes the name of a resource, or the text of a drawing. The Terraform address of a resource stays the same.",
+      "words": "change name title text label call it write",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "to": {
+          "about": "The new name or text",
+          "type": "text"
+        }
+      },
+      "example": {
+        "do": "rename",
+        "on": "this",
+        "to": "web-01"
+      },
+      "byHand": "Double-click the name",
+      "terraform": true
+    },
+    {
+      "id": "ability:connect",
+      "kind": "ability",
+      "label": "Connect",
+      "about": "Draws a line between two elements.",
+      "words": "link join arrow line wire relate attach",
+      "input": {
+        "from": {
+          "about": "Where the line starts",
+          "type": "element"
+        },
+        "to": {
+          "about": "Where the line ends",
+          "type": "element"
+        },
+        "label": {
+          "about": "Words on the line",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "connect",
+        "from": "this",
+        "to": "vm-application"
+      },
+      "byHand": "Drag a + handle onto the other element"
+    },
+    {
+      "id": "ability:disconnect",
+      "kind": "ability",
+      "label": "Remove a line",
+      "about": "Removes the drawn line between two elements.",
+      "words": "unlink detach delete line cut",
+      "input": {
+        "from": {
+          "about": "Where the line starts",
+          "type": "element"
+        },
+        "to": {
+          "about": "Where the line ends",
+          "type": "element"
+        }
+      },
+      "example": {
+        "do": "disconnect",
+        "from": "this",
+        "to": "vm-application"
+      },
+      "byHand": "Select the line and press Delete"
+    },
+    {
+      "id": "ability:line",
+      "kind": "ability",
+      "label": "Style a line",
+      "about": "Changes how a drawn line looks: its route, arrow, colour, width, pattern, label and hops over other lines.",
+      "words": "arrow curved elbow straight dashed dotted thick colour label hop jump reverse",
+      "input": {
+        "from": {
+          "about": "Where the line starts",
+          "type": "element"
+        },
+        "to": {
+          "about": "Where the line ends",
+          "type": "element"
+        },
+        "route": {
+          "about": "Its route",
+          "type": "choice",
+          "choices": [
+            "straight",
+            "elbow",
+            "curve"
+          ],
+          "optional": true
+        },
+        "pattern": {
+          "about": "Its pattern",
+          "type": "choice",
+          "choices": [
+            "solid",
+            "dashed",
+            "dotted"
+          ],
+          "optional": true
+        },
+        "colour": {
+          "about": "Its colour, as a name or #rrggbb",
+          "type": "colour",
+          "optional": true
+        },
+        "width": {
+          "about": "Its width, 1 to 8",
+          "type": "number",
+          "optional": true
+        },
+        "label": {
+          "about": "Words on the line",
+          "type": "text",
+          "optional": true
+        },
+        "startArrow": {
+          "about": "An arrow at the start",
+          "type": "yes-no",
+          "optional": true
+        },
+        "endArrow": {
+          "about": "An arrow at the end",
+          "type": "yes-no",
+          "optional": true
+        },
+        "head": {
+          "about": "Which head the end has",
+          "type": "choice",
+          "choices": [
+            "triangle",
+            "open",
+            "triangle-hollow",
+            "circle",
+            "circle-hollow",
+            "diamond",
+            "diamond-hollow",
+            "bar",
+            "many"
+          ],
+          "optional": true
+        },
+        "hops": {
+          "about": "Hop over lines it crosses",
+          "type": "yes-no",
+          "optional": true
+        },
+        "reverse": {
+          "about": "Swap the two ends",
+          "type": "yes-no",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "line",
+        "from": "this",
+        "to": "vm-application",
+        "pattern": "dashed",
+        "colour": "red"
+      },
+      "byHand": "Select the line and use its bar"
+    },
+    {
+      "id": "ability:move",
+      "kind": "ability",
+      "label": "Move",
+      "about": "Moves elements by a distance, or puts one beside another.",
+      "words": "shift drag position place nudge left right up down beside next to under",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "right": {
+          "about": "Pixels to the right; negative goes left",
+          "type": "number",
+          "optional": true
+        },
+        "down": {
+          "about": "Pixels down; negative goes up",
+          "type": "number",
+          "optional": true
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "move",
+        "on": "this",
+        "near": "vm-application",
+        "side": "right"
+      },
+      "byHand": "Drag it"
+    },
+    {
+      "id": "ability:put_in",
+      "kind": "ability",
+      "label": "Put inside",
+      "about": "Moves an element into a container or a frame, or out onto the canvas. A resource may then inherit settings, such as the resource group, from the container.",
+      "words": "into inside nest parent subnet vnet resource group vpc out of move to container frame",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "in": {
+          "about": "The container or frame; leave it out for the open canvas",
+          "type": "element",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "put_in",
+        "on": "this",
+        "in": "snet-applications"
+      },
+      "byHand": "Drag it into the box",
+      "terraform": true
+    },
+    {
+      "id": "ability:resize",
+      "kind": "ability",
+      "label": "Resize",
+      "about": "Sets the size of a drawing, a container box, or the icon of a resource (width only).",
+      "words": "bigger smaller larger width height size scale",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "width": {
+          "about": "Pixels",
+          "type": "number"
+        },
+        "height": {
+          "about": "Pixels",
+          "type": "number",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "resize",
+        "on": "this",
+        "width": 320,
+        "height": 180
+      },
+      "byHand": "Drag a corner"
+    },
+    {
+      "id": "ability:match_size",
+      "kind": "ability",
+      "label": "Make the same size",
+      "about": "Makes several elements as large as the largest one.",
+      "words": "same equal size width height uniform",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "match": {
+          "about": "What to match",
+          "type": "choice",
+          "choices": [
+            "width",
+            "height",
+            "size"
+          ]
+        }
+      },
+      "example": {
+        "do": "match_size",
+        "on": [
+          "Load test",
+          "Release"
+        ],
+        "match": "size"
+      },
+      "byHand": "Select several and use Size"
+    },
+    {
+      "id": "ability:rotate",
+      "kind": "ability",
+      "label": "Rotate",
+      "about": "Turns a drawing to an angle.",
+      "words": "turn angle tilt",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "angle": {
+          "about": "Degrees, clockwise",
+          "type": "number"
+        }
+      },
+      "example": {
+        "do": "rotate",
+        "on": "this",
+        "angle": 45
+      },
+      "byHand": "Drag the handle above it"
+    },
+    {
+      "id": "ability:align",
+      "kind": "ability",
+      "label": "Line up or spread",
+      "about": "Lines several elements up on one edge or middle, or spreads them out evenly.",
+      "words": "align distribute tidy straighten row column evenly space",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "how": {
+          "about": "Which way",
+          "type": "choice",
+          "choices": [
+            "left",
+            "centre",
+            "right",
+            "top",
+            "middle",
+            "bottom",
+            "spread-across",
+            "spread-down"
+          ]
+        }
+      },
+      "example": {
+        "do": "align",
+        "on": [
+          "vm-application",
+          "nic-application"
+        ],
+        "how": "top"
+      },
+      "byHand": "Select several and use Align"
+    },
+    {
+      "id": "ability:duplicate",
+      "kind": "ability",
+      "label": "Duplicate",
+      "about": "Copies elements, with their settings and the lines between them.",
+      "words": "copy clone repeat another",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "duplicate",
+        "on": "this"
+      },
+      "byHand": "Ctrl+D",
+      "terraform": true
+    },
+    {
+      "id": "ability:delete",
+      "kind": "ability",
+      "label": "Delete",
+      "about": "Removes elements. A deleted resource is also removed from Terraform when the design is saved.",
+      "words": "remove erase clear get rid",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        }
+      },
+      "example": {
+        "do": "delete",
+        "on": "this"
+      },
+      "byHand": "Press Delete",
+      "terraform": true
+    },
+    {
+      "id": "ability:style",
+      "kind": "ability",
+      "label": "Style",
+      "about": "Changes the colours, border and text of drawings.",
+      "words": "colour color fill background border font bold italic underline size look red green blue opacity align",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "fill": {
+          "about": "Inside colour, as a name or #rrggbb",
+          "type": "colour",
+          "optional": true
+        },
+        "border": {
+          "about": "Border colour, as a name or #rrggbb",
+          "type": "colour",
+          "optional": true
+        },
+        "borderWidth": {
+          "about": "1 to 24",
+          "type": "number",
+          "optional": true
+        },
+        "borderPattern": {
+          "about": "Border pattern",
+          "type": "choice",
+          "choices": [
+            "solid",
+            "dashed",
+            "dotted"
+          ],
+          "optional": true
+        },
+        "textColour": {
+          "about": "Text colour, as a name or #rrggbb",
+          "type": "colour",
+          "optional": true
+        },
+        "textSize": {
+          "about": "10 to 128",
+          "type": "number",
+          "optional": true
+        },
+        "bold": {
+          "about": "Bold",
+          "type": "yes-no",
+          "optional": true
+        },
+        "italic": {
+          "about": "Italic",
+          "type": "yes-no",
+          "optional": true
+        },
+        "underline": {
+          "about": "Underline",
+          "type": "yes-no",
+          "optional": true
+        },
+        "textAlign": {
+          "about": "Text across",
+          "type": "choice",
+          "choices": [
+            "left",
+            "center",
+            "right"
+          ],
+          "optional": true
+        },
+        "textPlace": {
+          "about": "Text down",
+          "type": "choice",
+          "choices": [
+            "top",
+            "middle",
+            "bottom"
+          ],
+          "optional": true
+        },
+        "font": {
+          "about": "Typeface",
+          "type": "choice",
+          "choices": [
+            "sans",
+            "serif",
+            "mono"
+          ],
+          "optional": true
+        },
+        "opacity": {
+          "about": "0.1 to 1",
+          "type": "number",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "style",
+        "on": "this",
+        "fill": "yellow",
+        "bold": true
+      },
+      "byHand": "Use the bar above the selection"
+    },
+    {
+      "id": "ability:change_shape",
+      "kind": "ability",
+      "label": "Change shape",
+      "about": "Turns a drawing into another shape, a sticky note or plain text.",
+      "words": "convert into diamond circle rectangle note",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "to": {
+          "about": "The shape, or \"note\" or \"text\"",
+          "type": "choice",
+          "choices": [
+            "note",
+            "text",
+            "rectangle",
+            "ellipse",
+            "diamond",
+            "hexagon",
+            "pentagon",
+            "triangle",
+            "rounded",
+            "star",
+            "speech",
+            "cloud",
+            "plus",
+            "parallelogram",
+            "trapezoid",
+            "octagon",
+            "flower",
+            "brace-left",
+            "brace-right",
+            "half-circle",
+            "right-triangle",
+            "ring",
+            "heart",
+            "arrow-right",
+            "arrow-both",
+            "chevron",
+            "arrow-left",
+            "arrow-up",
+            "arrow-down",
+            "arrow-tag",
+            "arrow-bent",
+            "arrow-uturn",
+            "block-arrow",
+            "process",
+            "decision",
+            "terminator",
+            "data",
+            "document",
+            "database",
+            "subprocess",
+            "manual",
+            "preparation",
+            "connector",
+            "multi-document",
+            "manual-input",
+            "direct-data",
+            "internal-storage",
+            "delay",
+            "stored-data",
+            "merge",
+            "extract",
+            "or",
+            "summing",
+            "display",
+            "off-page",
+            "annotation-right",
+            "annotation-left",
+            "annotation",
+            "process-lined",
+            "process-divided",
+            "sequential",
+            "multi-process",
+            "lined-document",
+            "tape",
+            "section",
+            "loop-start",
+            "loop-end",
+            "card",
+            "note-fold",
+            "start-event",
+            "stop-event",
+            "state-event",
+            "junction",
+            "collate",
+            "disk",
+            "lightning",
+            "text-lines",
+            "braces",
+            "burst",
+            "folder",
+            "bucket",
+            "queue",
+            "callout-square",
+            "callout-oval",
+            "callout-thought",
+            "callout-right",
+            "callout-left",
+            "callout-up",
+            "callout-down",
+            "banner",
+            "person",
+            "actor",
+            "monitor-screen",
+            "phone-device",
+            "server-rack",
+            "browser",
+            "shield-shape",
+            "lock-shape"
+          ]
+        }
+      },
+      "example": {
+        "do": "change_shape",
+        "on": "this",
+        "to": "diamond"
+      },
+      "byHand": "Use the shape button on the bar"
+    },
+    {
+      "id": "ability:layer",
+      "kind": "ability",
+      "label": "Bring forward or send back",
+      "about": "Changes what is drawn on top.",
+      "words": "front back behind above layer order",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "to": {
+          "about": "Where",
+          "type": "choice",
+          "choices": [
+            "front",
+            "forward",
+            "backward",
+            "back"
+          ]
+        }
+      },
+      "example": {
+        "do": "layer",
+        "on": "this",
+        "to": "front"
+      },
+      "byHand": "Right-click, Layer"
+    },
+    {
+      "id": "ability:group",
+      "kind": "ability",
+      "label": "Group",
+      "about": "Makes elements move together, or takes such a group apart.",
+      "words": "group ungroup together combine",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "together": {
+          "about": "Group them, or take the group apart",
+          "type": "yes-no"
+        }
+      },
+      "example": {
+        "do": "group",
+        "on": [
+          "vm-application",
+          "nic-application"
+        ],
+        "together": true
+      },
+      "byHand": "Ctrl+G"
+    },
+    {
+      "id": "ability:lock",
+      "kind": "ability",
+      "label": "Lock",
+      "about": "Stops elements from being moved or changed on the canvas, or allows it again.",
+      "words": "lock unlock freeze pin protect",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "locked": {
+          "about": "Lock or unlock",
+          "type": "yes-no"
+        }
+      },
+      "example": {
+        "do": "lock",
+        "on": "this",
+        "locked": true
+      },
+      "byHand": "Use the lock on the bar"
+    },
+    {
+      "id": "ability:tag",
+      "kind": "ability",
+      "label": "Tag",
+      "about": "Adds a coloured tag to a sticky note, or takes one off. These are drawing tags, not cloud tags.",
+      "words": "label tag mark category",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "tag": {
+          "about": "The tag",
+          "type": "text"
+        },
+        "remove": {
+          "about": "Take it off",
+          "type": "yes-no",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "tag",
+        "on": "this",
+        "tag": "Risk"
+      },
+      "byHand": "Use Tags on the bar"
+    },
+    {
+      "id": "ability:box_or_icon",
+      "kind": "ability",
+      "label": "Show as box or icon",
+      "about": "Draws a container as a box around its contents, or as its icon only.",
+      "words": "collapse expand container box icon hide outline",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "icon": {
+          "about": "Icon only",
+          "type": "yes-no"
+        }
+      },
+      "example": {
+        "do": "box_or_icon",
+        "on": "vnet-production",
+        "icon": true
+      },
+      "byHand": "Use the button beside the name"
+    },
+    {
+      "id": "ability:add_shape",
+      "kind": "ability",
+      "label": "Add a shape",
+      "about": "Draws a new shape.",
+      "words": "new draw create box circle diamond cylinder",
+      "input": {
+        "shape": {
+          "about": "The shape",
+          "type": "choice",
+          "choices": [
+            "rectangle",
+            "ellipse",
+            "diamond",
+            "hexagon",
+            "pentagon",
+            "triangle",
+            "rounded",
+            "star",
+            "speech",
+            "cloud",
+            "plus",
+            "parallelogram",
+            "trapezoid",
+            "octagon",
+            "flower",
+            "brace-left",
+            "brace-right",
+            "half-circle",
+            "right-triangle",
+            "ring",
+            "heart",
+            "arrow-right",
+            "arrow-both",
+            "chevron",
+            "arrow-left",
+            "arrow-up",
+            "arrow-down",
+            "arrow-tag",
+            "arrow-bent",
+            "arrow-uturn",
+            "block-arrow",
+            "process",
+            "decision",
+            "terminator",
+            "data",
+            "document",
+            "database",
+            "subprocess",
+            "manual",
+            "preparation",
+            "connector",
+            "multi-document",
+            "manual-input",
+            "direct-data",
+            "internal-storage",
+            "delay",
+            "stored-data",
+            "merge",
+            "extract",
+            "or",
+            "summing",
+            "display",
+            "off-page",
+            "annotation-right",
+            "annotation-left",
+            "annotation",
+            "process-lined",
+            "process-divided",
+            "sequential",
+            "multi-process",
+            "lined-document",
+            "tape",
+            "section",
+            "loop-start",
+            "loop-end",
+            "card",
+            "note-fold",
+            "start-event",
+            "stop-event",
+            "state-event",
+            "junction",
+            "collate",
+            "disk",
+            "lightning",
+            "text-lines",
+            "braces",
+            "burst",
+            "folder",
+            "bucket",
+            "queue",
+            "callout-square",
+            "callout-oval",
+            "callout-thought",
+            "callout-right",
+            "callout-left",
+            "callout-up",
+            "callout-down",
+            "banner",
+            "person",
+            "actor",
+            "monitor-screen",
+            "phone-device",
+            "server-rack",
+            "browser",
+            "shield-shape",
+            "lock-shape"
+          ]
+        },
+        "text": {
+          "about": "Words inside",
+          "type": "text",
+          "optional": true
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_shape",
+        "shape": "rectangle",
+        "text": "Load test",
+        "near": "this",
+        "side": "right"
+      },
+      "byHand": "Shapes in the toolbar"
+    },
+    {
+      "id": "ability:insert_on_line",
+      "kind": "ability",
+      "label": "Put a shape on a line",
+      "about": "Puts a new shape in the middle of a line, which becomes two lines.",
+      "words": "between middle insert step on line",
+      "input": {
+        "from": {
+          "about": "Where the line starts",
+          "type": "element"
+        },
+        "to": {
+          "about": "Where the line ends",
+          "type": "element"
+        },
+        "shape": {
+          "about": "The shape",
+          "type": "choice",
+          "choices": [
+            "rectangle",
+            "ellipse",
+            "diamond",
+            "hexagon",
+            "pentagon",
+            "triangle",
+            "rounded",
+            "star",
+            "speech",
+            "cloud",
+            "plus",
+            "parallelogram",
+            "trapezoid",
+            "octagon",
+            "flower",
+            "brace-left",
+            "brace-right",
+            "half-circle",
+            "right-triangle",
+            "ring",
+            "heart",
+            "arrow-right",
+            "arrow-both",
+            "chevron",
+            "arrow-left",
+            "arrow-up",
+            "arrow-down",
+            "arrow-tag",
+            "arrow-bent",
+            "arrow-uturn",
+            "block-arrow",
+            "process",
+            "decision",
+            "terminator",
+            "data",
+            "document",
+            "database",
+            "subprocess",
+            "manual",
+            "preparation",
+            "connector",
+            "multi-document",
+            "manual-input",
+            "direct-data",
+            "internal-storage",
+            "delay",
+            "stored-data",
+            "merge",
+            "extract",
+            "or",
+            "summing",
+            "display",
+            "off-page",
+            "annotation-right",
+            "annotation-left",
+            "annotation",
+            "process-lined",
+            "process-divided",
+            "sequential",
+            "multi-process",
+            "lined-document",
+            "tape",
+            "section",
+            "loop-start",
+            "loop-end",
+            "card",
+            "note-fold",
+            "start-event",
+            "stop-event",
+            "state-event",
+            "junction",
+            "collate",
+            "disk",
+            "lightning",
+            "text-lines",
+            "braces",
+            "burst",
+            "folder",
+            "bucket",
+            "queue",
+            "callout-square",
+            "callout-oval",
+            "callout-thought",
+            "callout-right",
+            "callout-left",
+            "callout-up",
+            "callout-down",
+            "banner",
+            "person",
+            "actor",
+            "monitor-screen",
+            "phone-device",
+            "server-rack",
+            "browser",
+            "shield-shape",
+            "lock-shape"
+          ]
+        },
+        "text": {
+          "about": "Words inside",
+          "type": "text",
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "insert_on_line",
+        "from": "this",
+        "to": "vm-application",
+        "shape": "diamond",
+        "text": "Healthy?"
+      },
+      "byHand": "Select the line and use + on its bar"
+    },
+    {
+      "id": "ability:add_note",
+      "kind": "ability",
+      "label": "Add a sticky note",
+      "about": "Adds a sticky note.",
+      "words": "new sticky note reminder comment",
+      "input": {
+        "text": {
+          "about": "What it says",
+          "type": "text"
+        },
+        "fill": {
+          "about": "Its colour, as a name or #rrggbb",
+          "type": "colour",
+          "optional": true
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_note",
+        "text": "Check the size",
+        "near": "this"
+      },
+      "byHand": "Press N"
+    },
+    {
+      "id": "ability:add_text",
+      "kind": "ability",
+      "label": "Add text",
+      "about": "Adds loose text.",
+      "words": "new heading caption words",
+      "input": {
+        "text": {
+          "about": "What it says",
+          "type": "text"
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_text",
+        "text": "Production",
+        "near": "this",
+        "side": "above"
+      },
+      "byHand": "Press T"
+    },
+    {
+      "id": "ability:add_frame",
+      "kind": "ability",
+      "label": "Add a frame",
+      "about": "Puts a frame around elements. A frame is a section of the document.",
+      "words": "new section area surround wrap box around",
+      "input": {
+        "around": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "title": {
+          "about": "Its title",
+          "type": "text"
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_frame",
+        "around": [
+          "vm-application",
+          "nic-application"
+        ],
+        "title": "Application"
+      },
+      "byHand": "Select, then Frame on the bar"
+    },
+    {
+      "id": "ability:fit_frame",
+      "kind": "ability",
+      "label": "Fit a frame",
+      "about": "Shrinks or grows a frame around what is in it.",
+      "words": "fit frame tight shrink wrap",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        }
+      },
+      "example": {
+        "do": "fit_frame",
+        "on": "Application"
+      },
+      "byHand": "Select the frame, Fit to contents"
+    },
+    {
+      "id": "ability:slide",
+      "kind": "ability",
+      "label": "Make a slide",
+      "about": "Makes a frame a presentation slide, or an ordinary frame again.",
+      "words": "slide present powerpoint page",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "slide": {
+          "about": "Slide or not",
+          "type": "yes-no"
+        }
+      },
+      "example": {
+        "do": "slide",
+        "on": "Application",
+        "slide": true
+      },
+      "byHand": "Use the slide button on its bar"
+    },
+    {
+      "id": "ability:add_lanes",
+      "kind": "ability",
+      "label": "Add swimlanes",
+      "about": "Adds a set of swimlanes with the given titles.",
+      "words": "new swimlane lanes process columns rows",
+      "input": {
+        "direction": {
+          "about": "Lanes as rows or columns",
+          "type": "choice",
+          "choices": [
+            "rows",
+            "columns"
+          ]
+        },
+        "titles": {
+          "about": "Lane titles, separated by commas",
+          "type": "text"
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_lanes",
+        "direction": "rows",
+        "titles": "Customer, API, Database"
+      },
+      "byHand": "More shapes, Swimlanes"
+    },
+    {
+      "id": "ability:edit_lane",
+      "kind": "ability",
+      "label": "Change a swimlane",
+      "about": "Adds, removes, moves, renames or resizes one lane. What lies in the lanes moves with them.",
+      "words": "swimlane lane rename remove move resize title",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "lane": {
+          "about": "Which lane, counted from 1; not needed to add one",
+          "type": "number",
+          "optional": true
+        },
+        "change": {
+          "about": "What to do",
+          "type": "choice",
+          "choices": [
+            "add",
+            "remove",
+            "earlier",
+            "later",
+            "rename",
+            "resize"
+          ]
+        },
+        "title": {
+          "about": "The new title",
+          "type": "text",
+          "optional": true
+        },
+        "size": {
+          "about": "The new size in pixels",
+          "type": "number",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "edit_lane",
+        "on": "Swimlanes",
+        "lane": 2,
+        "change": "rename",
+        "title": "Support"
+      },
+      "byHand": "Click a lane title"
+    },
+    {
+      "id": "ability:add_diagram",
+      "kind": "ability",
+      "label": "Draw a diagram",
+      "about": "Draws a flowchart or mind map from Mermaid text.",
+      "words": "new flowchart mermaid mindmap diagram flow process draw",
+      "input": {
+        "mermaid": {
+          "about": "Mermaid flowchart or mindmap text",
+          "type": "text"
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_diagram",
+        "mermaid": "flowchart LR\n A[Client] --> B[API]"
+      },
+      "byHand": "More shapes, Diagram from Mermaid text"
+    },
+    {
+      "id": "ability:add_pattern",
+      "kind": "ability",
+      "label": "Add a template",
+      "about": "Adds a ready-made drawing.",
+      "words": "new template pattern starter example",
+      "input": {
+        "pattern": {
+          "about": "Which one",
+          "type": "choice",
+          "choices": [
+            "multi-region-vpc",
+            "serverless-events",
+            "zero-trust",
+            "post-mortem"
+          ]
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_pattern",
+        "pattern": "multi-region-vpc"
+      },
+      "byHand": "Templates in the toolbar"
+    },
+    {
+      "id": "ability:add_resource",
+      "kind": "ability",
+      "label": "Add a cloud resource",
+      "about": "Adds a real cloud resource to the design. It starts with suggested settings, and Terraform will build it once the design is saved and deployed.",
+      "words": "new create vm database storage subnet service deploy azure aws google",
+      "input": {
+        "type": {
+          "about": "Its Terraform type, such as azurerm_storage_account",
+          "type": "text"
+        },
+        "name": {
+          "about": "Its name",
+          "type": "text"
+        },
+        "in": {
+          "about": "The container it goes in",
+          "type": "element",
+          "optional": true
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_resource",
+        "type": "azurerm_storage_account",
+        "name": "stlogs",
+        "in": "rg-production"
+      },
+      "byHand": "Press / on the canvas",
+      "terraform": true
+    },
+    {
+      "id": "ability:set",
+      "kind": "ability",
+      "label": "Change a setting",
+      "about": "Changes one setting of a resource. Passwords and other secrets, and settings that come from a variable, cannot be changed this way.",
+      "words": "setting configure property sku size tier version enable disable option value",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "setting": {
+          "about": "The Terraform argument name",
+          "type": "text"
+        },
+        "value": {
+          "about": "Its new value",
+          "type": "text"
+        }
+      },
+      "example": {
+        "do": "set",
+        "on": "this",
+        "setting": "size",
+        "value": "Standard_B2s"
+      },
+      "byHand": "Configure",
+      "terraform": true
+    },
+    {
+      "id": "ability:region",
+      "kind": "ability",
+      "label": "Change region",
+      "about": "Changes the region of a resource.",
+      "words": "location region country datacentre",
+      "input": {
+        "on": {
+          "about": "One element or a list of them",
+          "type": "elements"
+        },
+        "region": {
+          "about": "The region, such as West Europe",
+          "type": "text"
+        }
+      },
+      "example": {
+        "do": "region",
+        "on": "this",
+        "region": "West Europe"
+      },
+      "byHand": "Configure, Region",
+      "terraform": true
+    },
+    {
+      "id": "ability:refer",
+      "kind": "ability",
+      "label": "Use another resource",
+      "about": "Points a setting of one resource at another resource, as a real Terraform reference. Drawing a line does not do this.",
+      "words": "reference refer use attach depend link real terraform id attached to belongs",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "setting": {
+          "about": "The Terraform argument that takes the reference",
+          "type": "text"
+        },
+        "to": {
+          "about": "The resource it should use",
+          "type": "element"
+        },
+        "value": {
+          "about": "Which value of it, such as id or name; id when left out",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "refer",
+        "on": "vm-application",
+        "setting": "network_interface_ids",
+        "to": "nic-application"
+      },
+      "byHand": "Configure, then choose the resource in the field",
+      "terraform": true
+    },
+    {
+      "id": "ability:write_page",
+      "kind": "ability",
+      "label": "Write its page",
+      "about": "Writes the documentation page of an element, in Markdown. It replaces the page, or adds to its end.",
+      "words": "document runbook decision adr notes describe explain write markdown docs",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "kind": {
+          "about": "What the page is",
+          "type": "choice",
+          "choices": [
+            "note",
+            "adr",
+            "runbook",
+            "api",
+            "slo",
+            "policy"
+          ],
+          "optional": true
+        },
+        "markdown": {
+          "about": "The page in Markdown",
+          "type": "text"
+        },
+        "add": {
+          "about": "Add to the end instead of replacing",
+          "type": "yes-no",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "write_page",
+        "on": "this",
+        "kind": "runbook",
+        "markdown": "## Steps\n- [ ] Restart"
+      },
+      "byHand": "Use the documentation button on the bar"
+    },
+    {
+      "id": "ability:add_card",
+      "kind": "ability",
+      "label": "Add a documentation card",
+      "about": "Adds a card that shows a page on the canvas.",
+      "words": "new document card runbook decision adr api slo policy note",
+      "input": {
+        "kind": {
+          "about": "What the page is",
+          "type": "choice",
+          "choices": [
+            "note",
+            "adr",
+            "runbook",
+            "api",
+            "slo",
+            "policy"
+          ]
+        },
+        "title": {
+          "about": "Its title",
+          "type": "text"
+        },
+        "markdown": {
+          "about": "The page in Markdown",
+          "type": "text",
+          "optional": true
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_card",
+        "kind": "adr",
+        "title": "Why one region",
+        "near": "this"
+      },
+      "byHand": "More shapes, Documentation"
+    },
+    {
+      "id": "ability:add_branch",
+      "kind": "ability",
+      "label": "Add a mind map branch",
+      "about": "Adds nodes below a mind map node.",
+      "words": "new mind map child topic idea branch",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "items": {
+          "about": "One node per line; indent for deeper levels",
+          "type": "text"
+        }
+      },
+      "example": {
+        "do": "add_branch",
+        "on": "Main idea",
+        "items": "Cost\nSecurity"
+      },
+      "byHand": "Select a node and press Tab"
+    },
+    {
+      "id": "ability:mind_move",
+      "kind": "ability",
+      "label": "Move a mind map branch",
+      "about": "Hangs a branch, with everything below it, from another node, or breaks it off as a map of its own.",
+      "words": "mind map reparent branch under detach split",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "to": {
+          "about": "The node it hangs from; leave it out to break it off",
+          "type": "element",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "mind_move",
+        "on": "Cost",
+        "to": "Risks"
+      },
+      "byHand": "Drag the node onto another"
+    },
+    {
+      "id": "ability:mind_layout",
+      "kind": "ability",
+      "label": "Lay out a mind map",
+      "about": "Changes how a mind map grows and looks, or folds a branch.",
+      "words": "mind map direction collapse fold tidy layout colour shape line",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "layout": {
+          "about": "Which way it grows",
+          "type": "choice",
+          "choices": [
+            "right",
+            "both",
+            "down"
+          ],
+          "optional": true
+        },
+        "line": {
+          "about": "How the branches are drawn",
+          "type": "choice",
+          "choices": [
+            "curve",
+            "elbow"
+          ],
+          "optional": true
+        },
+        "shape": {
+          "about": "The box around this node",
+          "type": "choice",
+          "choices": [
+            "none",
+            "pill",
+            "rounded",
+            "rectangle"
+          ],
+          "optional": true
+        },
+        "colourful": {
+          "about": "Each branch its own colour",
+          "type": "yes-no",
+          "optional": true
+        },
+        "tidy": {
+          "about": "Lay it out again",
+          "type": "yes-no",
+          "optional": true
+        },
+        "fold": {
+          "about": "Fold the branches below this node",
+          "type": "yes-no",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "mind_layout",
+        "on": "Main idea",
+        "layout": "down"
+      },
+      "byHand": "Use the bar above the map"
+    }
+  ],
+  "links": [
+    {
+      "source": "ability:rename",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "ability:line",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:disconnect",
+      "target": "element:line",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:line",
+      "target": "element:line",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rotate",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rotate",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rotate",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:change_shape",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:change_shape",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:change_shape",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:tag",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:box_or_icon",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:box_or_icon",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_shape",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_shape",
+      "target": "ability:connect",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:add_shape",
+      "target": "ability:style",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:insert_on_line",
+      "target": "element:line",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_note",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_text",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
+      "target": "ability:slide",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:fit_frame",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:slide",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_lanes",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:edit_lane",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_diagram",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_pattern",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_resource",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_resource",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_resource",
+      "target": "ability:set",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:add_resource",
+      "target": "ability:connect",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:set",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:set",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:region",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:region",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:refer",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:refer",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:shape",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:note",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:text",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:frame",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_card",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_card",
+      "target": "ability:connect",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:add_branch",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:mind_move",
+      "target": "element:mind",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:mind_layout",
+      "target": "element:mind",
+      "relation": "works on"
+    }
+  ]
+}
