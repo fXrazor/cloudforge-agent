@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { Engine } from "../src/engine"
+import { sourceEngine } from "./sourceEngine"
 import { Studio } from "../src/studio"
 
-const cli = path.resolve(import.meta.dirname, "../../cli")
 const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
 
 describe("Studio", () => {
@@ -18,10 +18,9 @@ describe("Studio", () => {
       const model = fakeModel()
       const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-studio-"))
       const engine = await Engine.start({
-        command: [process.execPath, "run", "--cwd", cli, "src/index.ts"],
         dataRoot,
         cwd: root,
-        base: { ...process.env, CLOUDFORGE_FAKE_MODEL_KEY: "test" },
+        ...sourceEngine({ CLOUDFORGE_FAKE_MODEL_KEY: "test" }),
         extras: {
           plugin: { dir: path.join(import.meta.dir, "../../cloudforge-plugin") },
           providers: {
@@ -107,10 +106,9 @@ describe("Studio", () => {
     async () => {
       const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-accounts-"))
       const engine = await Engine.start({
-        command: [process.execPath, "run", "--cwd", cli, "src/index.ts"],
         dataRoot,
         cwd: root,
-        base: { ...process.env, OPENAI_API_KEY: "sk-test-not-a-subscription" },
+        ...sourceEngine({ OPENAI_API_KEY: "sk-test-not-a-subscription" }),
       })
       const studio = Studio.connect(engine, root)
       const deadline = Date.now() + 60_000

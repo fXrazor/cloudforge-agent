@@ -6,8 +6,7 @@ import { OpenCode } from "@opencode/client"
 import { ManagedPolicy } from "@opencode/core/managed-policy"
 import { ConfigPolicy } from "@opencode/schema/config/policy"
 import { Engine } from "../src/engine"
-
-const cli = path.resolve(import.meta.dirname, "../../cli")
+import { sourceEngine } from "./sourceEngine"
 
 describe("config", () => {
   test("turns off OpenCode's cloud features", () => {
@@ -91,7 +90,7 @@ describe("start", () => {
     async () => {
       const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-engine-"))
       const engine = await Engine.start({
-        command: [process.execPath, "run", "--cwd", cli, "src/index.ts"],
+        ...sourceEngine(),
         dataRoot,
         cwd: dataRoot,
       })
@@ -114,7 +113,7 @@ describe("start", () => {
       const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-engine-"))
       const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
       const engine = await Engine.start({
-        command: [process.execPath, "run", "--cwd", cli, "src/index.ts"],
+        ...sourceEngine(),
         dataRoot,
         cwd: root,
         extras: {
