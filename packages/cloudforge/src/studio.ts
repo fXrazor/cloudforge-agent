@@ -1,11 +1,14 @@
 export * as Studio from "./studio.js"
 
+import path from "node:path"
 import { OpenCode } from "@opencode/client"
 import type { Engine } from "./engine.js"
 
 // The small, stable surface CloudForge AI Studio (a VS Code webview) needs from the engine. It runs in the
 // extension host, which is Node, and is bundled with the engine so the extension never depends on OpenCode's
 // wider client API directly.
+
+export const supportsContextLease = true
 
 export interface Agent {
   readonly id: string
@@ -86,7 +89,46 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
   const location = { directory }
   const names = new Map<string, string>()
 
+  const local = (dir: string) => path.relative(directory, dir) === ""
+  async function checked(sessionID: string) {
+    const session = await client.session.get({ sessionID })
+    if (!local(session.location.directory)) throw new Error("Session belongs to another architecture")
+    return session
+  }
+
   return {
+    async history(search?: string) {
+      const page = await client.session.list({ directory, search, limit: 100, order: "desc" })
+      return page.data.filter(s => local(s.location.directory) && !s.parentID).map(s => ({
+        id: String(s.id), title: s.title ?? "Untitled chat",
+      }))
+    },
+
+    async read(sessionID: string) {
+      const session = await checked(sessionID)
+      const messages = await client.session.context({ sessionID })
+      const items: { kind: "user" | "assistant"; id: string; text: string; reasoning: string }[] = []
+      for (const message of messages) {
+        if (message.type === "user") items.push({ kind: "user", id: String(message.id), text: message.text, reasoning: "" })
+        if (message.type !== "assistant") continue
+        const text = message.content.flatMap(part => part.type === "text" ? [part.text] : []).join("")
+        if (text) items.push({ kind: "assistant", id: String(message.id), text, reasoning: "" })
+      }
+      return { items, agent: session.agent, model: session.model }
+    },
+
+    // Fork before a user message. Reverting a session can restore files and is never appropriate here.
+    async branch(sessionID: string, before?: string) {
+      await checked(sessionID)
+      if (before) {
+        const messages = await client.session.context({ sessionID })
+        const index = messages.findIndex(m => m.type === "user" && m.id === before)
+        if (index < 1 || !messages.slice(0, index).some(m => m.type === "assistant")) throw new Error("Choose a completed turn")
+      }
+      const child = await client.session.fork({ sessionID, before })
+      return { id: String(child.id) }
+    },
+
     /** Agents a person can pick: primary agents that are not hidden, CloudForge's first. */
     async agents(): Promise<Agent[]> {
       const list = await client.agent.list({ location })

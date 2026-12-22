@@ -41,6 +41,7 @@ export function config(extras: Extras = {}) {
     share: "disabled" as const,
     automations: false,
     policies: [
+      ...(extras.noTools ? [{ action: "tool.use" as const, resource: "*", effect: "deny" as const }] : []),
       ...blockedShell.map((command) => ({
         action: "tool.use" as const,
         resource: `shell:${command}`,
@@ -71,6 +72,7 @@ export function config(extras: Extras = {}) {
 
 /** What CloudForge adds to the engine's config for one launch. */
 export interface Extras {
+  readonly noTools?: boolean
   readonly plugin?: PluginInput
   /**
    * Local MCP servers, such as CloudForge's own service with a scoped grant

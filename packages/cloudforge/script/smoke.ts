@@ -21,7 +21,8 @@ const engine = await Engine.start({ command: [binary], dataRoot, cwd: dataRoot }
 const client = OpenCode.make({ baseUrl: engine.url, headers: engine.headers })
 
 const anonymous = await fetch(new URL("/api/info", engine.url))
-const config = JSON.stringify(await client.config.get())
+const entries = await client.config.get()
+const config = JSON.stringify(entries)
 const agents = await waitForAgents()
 await engine.stop()
 await rm(dataRoot, { recursive: true, force: true })
@@ -31,7 +32,9 @@ const checks = {
   "refuses requests without the password": anonymous.status === 401,
   "loads CloudForge's config": config.includes('"share":"disabled"') && config.includes('"update":"disable"'),
   "blocks terraform apply": config.includes("shell:terraform apply*"),
-  "keeps data under CloudForge's folder": config.includes(dataRoot),
+  "loads the isolated CloudForge config folder": entries.some(
+    (entry) => entry.type === "directory" && path.relative(path.join(dataRoot, "config", "opencode"), entry.path) === "",
+  ),
   "loads the built-in agents": agents.length > 0,
 }
 console.log(JSON.stringify({ binary, url: engine.url, startMs: Date.now() - started, agents, checks }, null, 2))

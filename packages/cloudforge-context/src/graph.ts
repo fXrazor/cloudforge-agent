@@ -43,6 +43,7 @@ export interface Edge {
 }
 
 export interface Info {
+  readonly limited?: boolean
   readonly version: 1
   readonly name: string
   readonly revision?: string
@@ -56,6 +57,7 @@ export interface Info {
 
 /** The shape CloudForge's `read_architecture_context` MCP tool returns (service/src/mcp_server.rs). */
 export interface EngineContext {
+  readonly limited?: boolean
   readonly architectureName?: string
   readonly sourceRevision?: string
   readonly graph: {
@@ -211,6 +213,7 @@ export function build(input: BuildInput): Info {
 
   return {
     version: 1,
+    limited: input.engine?.limited,
     name: input.name ?? input.engine?.architectureName ?? path.basename(path.resolve(input.root)),
     revision: input.engine?.sourceRevision,
     source: input.engine ? "engine" : "scan",
@@ -228,6 +231,7 @@ export function build(input: BuildInput): Info {
 export function stamp(input: BuildInput) {
   const hash = createHash("sha256")
   hash.update(input.engine?.sourceRevision ?? "scan")
+  hash.update(input.engine?.limited ? "limited" : "full")
   hash.update(String(input.engine?.graph.nodes.length ?? 0))
   terraformFiles(input.root).forEach((file) => {
     const info = statSync(path.join(input.root, file))

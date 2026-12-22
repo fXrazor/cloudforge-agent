@@ -28,6 +28,13 @@ describe("config", () => {
   })
 })
 
+test("unscoped conversations have no tools", () => {
+  const rules = Engine.config({ noTools: true }).policies.map(policy => ConfigPolicy.Info.make(policy))
+  for (const action of ["shell", "read", "edit", "cloudforge_node"]) {
+    expect(ManagedPolicy.toolPolicy(rules, { action, resources: ["example"] })?.effect).toBe("deny")
+  }
+})
+
 describe("policies", () => {
   const policies = Engine.config().policies.map((policy) => ConfigPolicy.Info.make(policy))
   const decide = (command: string) =>
