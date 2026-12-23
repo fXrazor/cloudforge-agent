@@ -3,6 +3,7 @@ export * as Tools from "./tools.js"
 import type { Comments } from "./comments.js"
 import type { Context } from "./context.js"
 import type { Graph } from "./graph.js"
+import { Quiz } from "./quiz.js"
 import type { Rules } from "./rules.js"
 
 const kinds = [
@@ -171,6 +172,36 @@ export const definitions = [
     },
   },
   {
+    name: "cloudforge_quiz",
+    description:
+      "Open a multiple-choice quiz in AI Studio that the user answers by clicking. Studio keeps the score and explains each answer from `why`. Use it when the user asks to be quizzed or tested. Look the blocks up first: every address a question names must exist. Wrong options must be believable mistakes, and only one option may be right.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "What the quiz is about, in a few words." },
+        questions: {
+          type: "array",
+          minItems: 1,
+          maxItems: Quiz.limits.questions,
+          items: {
+            type: "object",
+            properties: {
+              question: { type: "string" },
+              options: { type: "array", items: { type: "string" }, minItems: 2, maxItems: Quiz.limits.options },
+              answer: { type: "integer", minimum: 0, description: "Position of the right option, counted from 0." },
+              why: { type: "string", description: "Why that option is right, in one or two sentences." },
+              topic: { type: "string", description: "The skill it tests, such as 'Subnets'. Used for weak areas." },
+            },
+            required: ["question", "options", "answer", "why"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["questions"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "cloudforge_comments",
     description:
       "The comments on the Studio canvas, from agents and from the user, with their replies. Check them when the user mentions a comment or asks you to look at the canvas.",
@@ -186,8 +217,8 @@ export const definitions = [
   },
 ] as const
 
-/** Tools that write (comments). Everything else only reads the graph. */
-export const writes = new Set<string>(["cloudforge_comment"])
+/** Tools that write (comments and quizzes). Everything else only reads the graph. */
+export const writes = new Set<string>(["cloudforge_comment", "cloudforge_quiz"])
 
 export type Name = (typeof definitions)[number]["name"]
 
@@ -206,6 +237,8 @@ export interface Args {
   readonly reply_to?: string
   readonly resolved?: boolean
   readonly edits?: readonly unknown[]
+  readonly title?: string
+  readonly questions?: readonly unknown[]
 }
 
 export function call(context: Context.Instance, name: string, args: Args, seen?: Set<string>, author?: string) {
@@ -225,6 +258,7 @@ export function call(context: Context.Instance, name: string, args: Args, seen?:
       author,
       edits: args.edits,
     })
+  if (name === "cloudforge_quiz") return context.quiz({ title: args.title, questions: args.questions, author })
   if (name === "cloudforge_canvas") return context.canvas(args)
   if (name === "cloudforge_comments") return context.comments(args)
   if (name === "cloudforge_skill") return context.skill({ ...args, query: args.query ?? "" }, seen)

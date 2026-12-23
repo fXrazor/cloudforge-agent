@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { Abilities } from "./abilities.js"
 import { Comments } from "./comments.js"
+import { Quiz } from "./quiz.js"
 import { Graph } from "./graph.js"
 import { Rules } from "./rules.js"
 import { Search } from "./search.js"
@@ -35,6 +36,9 @@ const defaults = {
  * what a request needs with `search`, `node`, `neighbors`, `path` and `skill`. Every answer is cut to a token
  * budget, and a `seen` set per conversation stops the same block body being sent twice.
  */
+/** A Terraform block address in prose, for the providers CloudForge draws. */
+const blockAddress = /\b(?:data\.)?(?:azurerm|azuread|azapi|aws|google)_[a-z0-9_]+\.[A-Za-z_][\w-]*/g
+
 export function open(options: Options) {
   const state = {
     graph: load(options),
@@ -329,6 +333,30 @@ export function open(options: Options) {
       return result.duplicate
         ? `That comment is already on the canvas:\n${Comments.format(result.comment)}`
         : `Pinned on the canvas:\n${Comments.format(result.comment)}`
+    },
+
+    /**
+     * Opens a clickable quiz in AI Studio. Every block a question names must exist in the graph, so a learner is never
+     * asked about something the agent imagined.
+     */
+    quiz(input: { title?: string; questions?: unknown; author?: string }) {
+      if (!options.commentsFile) return "Quizzes are not available in this session. Ask the questions in the chat."
+      const checked = Quiz.check(input.questions)
+      if ("error" in checked) return `No quiz was opened. ${checked.error}`
+      const unknown = new Set(
+        checked.questions
+          .flatMap((item) => [item.question, ...item.options, item.why].join(" ").match(blockAddress) ?? [])
+          .filter((address) => !find(address)),
+      )
+      if (unknown.size)
+        return `No quiz was opened. These blocks are not in the architecture: ${[...unknown].slice(0, 10).join(", ")}. Use addresses from cloudforge_search.`
+      const title = input.title?.trim().slice(0, 120) || "Quiz on this architecture"
+      Quiz.write(Quiz.fileFor(options.commentsFile), {
+        title,
+        author: input.author ?? "agent",
+        questions: checked.questions,
+      })
+      return `The quiz "${title}" is open in AI Studio with ${checked.questions.length} questions. Studio marks it. Say in one sentence that it is ready, do not repeat the questions or give away answers, and wait.`
     },
 
     /** How to change the drawing: the edits of the Studio canvas that fit a request. */

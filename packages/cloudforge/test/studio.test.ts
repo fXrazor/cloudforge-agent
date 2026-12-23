@@ -9,6 +9,20 @@ import { Studio } from "../src/studio"
 const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
 
 describe("Studio", () => {
+  test("reports an engine that closes its event stream, but not one Studio closed itself", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch: () => new Response("", { headers: { "content-type": "text/event-stream" } }),
+    })
+    const studio = Studio.connect({ url: `http://127.0.0.1:${server.port}`, headers: {} }, "/")
+    const seen: Studio.Event[] = []
+    await studio.events((event) => seen.push(event), new AbortController().signal)
+    expect(seen).toMatchObject([{ type: "disconnected" }])
+    await studio.events((event) => seen.push(event), AbortSignal.abort())
+    expect(seen).toHaveLength(1)
+    await server.stop(true)
+  })
+
   // A real engine from source with CloudForge's plugin, driven by a fake OpenAI-compatible model that first calls
   // cloudforge_brief and then answers. Proves the whole chain the Studio panel uses: agents, session, prompt,
   // streamed tool and text events, idle.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { OpenCode } from "@opencode/client"
@@ -82,6 +82,17 @@ describe("start", () => {
     // Bun on Linux says ENOENT; Bun on Windows says "Executable not found in $PATH".
     await expect(missing).rejects.toThrow(/ENOENT|not found/)
     await rm(dataRoot, { recursive: true, force: true })
+  })
+
+  test("ends an engine that ignores being asked to stop", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "cf-hung-"))
+    const script = path.join(dir, "hung.mjs")
+    await writeFile(script, `console.log('{"url":"http://127.0.0.1:1"}'); setInterval(() => {}, 1000)`)
+    const engine = await Engine.start({ command: [process.execPath, script], dataRoot: dir, stopTimeoutMs: 200 })
+    const began = Date.now()
+    await engine.stop()
+    expect(Date.now() - began).toBeLessThan(3000)
+    expect(() => process.kill(engine.pid!, 0)).toThrow()
   })
 
   // Starts the real engine from source: one Bun process that loads the whole server, about 5 s locally.
