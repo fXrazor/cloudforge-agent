@@ -46,6 +46,7 @@ export function load(dir: string) {
       label: id,
       file,
       summary: meta("description") ?? firstSentence(intro),
+      version: meta("version"),
       body: [
         intro,
         sections.length ? `Sections: ${sections.map((section) => section.label.split(": ")[1]).join("; ")}` : "",

@@ -64,6 +64,17 @@ describe("CloudForge plugin", () => {
     }),
   )
 
+  it.live("hands out a workflow step by step", () =>
+    Effect.gen(function* () {
+      yield* load()
+      const snapshot = yield* (yield* Tool.Service).snapshot()
+      expect(yield* call(snapshot, "cloudforge_superpower", { task: "review my network security" })).toContain(
+        "Step 1 of 4",
+      )
+      expect(yield* call(snapshot, "cloudforge_superpower", { outcome: "done" })).toContain("Step 2 of 4")
+    }),
+  )
+
   it.live("pins canvas comments with the agent's name", () =>
     Effect.gen(function* () {
       const commentsFile = path.join(mkdtempSync(path.join(tmpdir(), "cf-plugin-comments-")), "comments.json")

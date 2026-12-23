@@ -5,6 +5,7 @@ import type { Context } from "./context.js"
 import type { Graph } from "./graph.js"
 import { Quiz } from "./quiz.js"
 import type { Rules } from "./rules.js"
+import type { Superpower } from "./superpower.js"
 
 const kinds = [
   "file",
@@ -98,6 +99,25 @@ export const definitions = [
       type: "object",
       properties: { query: { type: "string" }, budget },
       required: ["query"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "cloudforge_superpower",
+    description:
+      "For a task with more than one step (an exam question, designing or improving an architecture, a lab, fixing a problem, documentation, working with other agents): picks the workflow and gives one step at a time, with only the guidance and tools of that step. Start with the user's words as task. After each step call it with outcome. Without arguments it shows where the work is. Not for a question you can answer directly.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task: { type: "string", maxLength: 8000, description: "What the user wants, in their words." },
+        workflow: { type: "string", description: "Take this workflow instead of the best match." },
+        step: { type: "integer", minimum: 1, description: "The step the outcome is about." },
+        outcome: { type: "string", enum: ["done", "failed", "skipped"] },
+        note: { type: "string", maxLength: 300, description: "One line: what came out of the step, or why it failed." },
+        stop: { type: "boolean", description: "End the workflow, because the user wants something else." },
+        about: { type: "string", description: "A skill name, to see what it takes, gives, needs and may use." },
+        budget,
+      },
       additionalProperties: false,
     },
   },
@@ -217,16 +237,15 @@ export const definitions = [
   },
 ] as const
 
-/** Tools that write (comments and quizzes). Everything else only reads the graph. */
-export const writes = new Set<string>(["cloudforge_comment", "cloudforge_quiz"])
+/** Tools that must not run twice for one call: comments, quizzes and the steps of a workflow. The rest only reads. */
+export const writes = new Set<string>(["cloudforge_comment", "cloudforge_quiz", "cloudforge_superpower"])
 
 export type Name = (typeof definitions)[number]["name"]
 
-export interface Args {
+export interface Args extends Superpower.Input {
   readonly query?: string
   readonly kinds?: readonly Graph.Kind[]
   readonly limit?: number
-  readonly budget?: number
   readonly ref?: string
   readonly depth?: number
   readonly from?: string
@@ -261,6 +280,7 @@ export function call(context: Context.Instance, name: string, args: Args, seen?:
   if (name === "cloudforge_quiz") return context.quiz({ title: args.title, questions: args.questions, author })
   if (name === "cloudforge_canvas") return context.canvas(args)
   if (name === "cloudforge_comments") return context.comments(args)
+  if (name === "cloudforge_superpower") return context.superpower(args, seen)
   if (name === "cloudforge_skill") return context.skill({ ...args, query: args.query ?? "" }, seen)
   return undefined
 }

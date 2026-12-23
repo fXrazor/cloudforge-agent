@@ -26,6 +26,7 @@ Six read-only tools, the same for OpenCode (through `@cloudforge/agent-plugin`) 
 - `cloudforge_neighbors`: blocks up to three hops away.
 - `cloudforge_path`: how two blocks connect through references.
 - `cloudforge_skill`: only the skill sections that match.
+- `cloudforge_superpower`: picks a workflow for a task and gives one step at a time (see the plugin's README).
 
 Every answer is cut to a token budget and says what it left out. A block body or skill section already sent in a
 conversation is not sent again. An address that does not exist returns "Not in the graph" with the closest

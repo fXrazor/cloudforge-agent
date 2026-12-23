@@ -1,0 +1,21 @@
+---
+name: cloudforge-validation
+description: Check an architecture or a change with CloudForge's own rules, and read validate and plan results.
+version: 1.0.0
+---
+
+# Validation
+
+Check an architecture or a change with CloudForge's own rules, and read validate and plan results.
+
+## Review with the rules
+
+Run cloudforge_review, on one area or block when the task is about that. Its findings are facts; put the highest severity first and name the block, file and line. Your own ideas come after them, marked as suggestions. No finding means saying so.
+
+## See what a change touches
+
+Before changing or removing a block, run cloudforge_impact on it and say what depends on it. If more than one area is affected, make the change in steps.
+
+## Read a result
+
+Start with the first error: later ones often follow from it. Give the block, the cause in plain words and the smallest fix. A valid configuration can still fail in the cloud (quota, permissions, a name that is taken), so never say that something will deploy; say what was checked. Validate and plan are run by the user in CloudForge.

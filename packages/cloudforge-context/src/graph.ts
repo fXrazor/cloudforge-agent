@@ -34,6 +34,8 @@ export interface Node {
   readonly endLine?: number
   readonly summary: string
   readonly body?: string
+  /** Of a skill, from its front matter. */
+  readonly version?: string
 }
 
 export interface Edge {
