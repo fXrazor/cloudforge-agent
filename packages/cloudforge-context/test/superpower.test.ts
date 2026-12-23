@@ -24,6 +24,7 @@ const service = [
   "cloudforge_live_claim",
   "cloudforge_live_read",
   "cloudforge_live_edit",
+  "cloudforge_live_canvas",
 ]
 
 describe("The shipped workflows", () => {
@@ -173,7 +174,7 @@ describe("A run", () => {
 
   test("describes a skill: what it takes, gives, needs and may use", () => {
     const answer = open().superpower({ about: "live-editing" })
-    expect(answer).toContain("cloudforge-live-editing 1.0.0")
+    expect(answer).toContain("cloudforge-live-editing 1.1.0")
     expect(answer).toContain("cloudforge_live_claim")
     expect(answer).toContain("improve-architecture")
     expect(open().superpower({ about: "nope" })).toContain("There is no skill")

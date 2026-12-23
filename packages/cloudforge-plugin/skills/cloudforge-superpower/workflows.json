@@ -49,7 +49,8 @@
         "cloudforge_live_status",
         "cloudforge_live_claim",
         "cloudforge_live_read",
-        "cloudforge_live_edit"
+        "cloudforge_live_edit",
+        "cloudforge_live_canvas"
       ],
       "approval": "The user reviews a proposal before it is written. Live edits need the user's switch in the Agents tab.",
       "check": "The answer of the tool says the proposal was accepted for review, or the edit was written.",
@@ -63,7 +64,8 @@
         "cloudforge_live_status",
         "cloudforge_live_claim",
         "cloudforge_live_read",
-        "cloudforge_live_edit"
+        "cloudforge_live_edit",
+        "cloudforge_live_canvas"
       ],
       "approval": "The user's live editing switch in the Agents tab. When it is off, use cloudforge_submit_proposal.",
       "check": "cloudforge_live_read shows the block as you meant it.",

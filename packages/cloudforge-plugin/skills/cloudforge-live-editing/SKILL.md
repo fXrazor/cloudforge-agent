@@ -1,7 +1,7 @@
 ---
 name: cloudforge-live-editing
 description: Work on one architecture with several agents at once, without overwriting each other.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Live editing
@@ -15,6 +15,10 @@ Call cloudforge_live_status first. It says whether live editing is on and which 
 ## Claim, read, edit
 
 Claim only the blocks you will change now, read them again with cloudforge_live_read, then make small edits: one block or one value at a time. Use rename for a new name, so references follow. Release or finish before starting on the next part.
+
+## Work on the drawing
+
+cloudforge_live_canvas changes the drawing and never Terraform. Use op "look" first: it says where everything stands and who holds it. Use op "how" with a few words to find the right edit and its inputs. Then send op "edit" with a short note: the edits of one call are one step for the person, and elements glide to their place while they watch. Keep things where the person put them unless asked to tidy, leave room for labels, and put new resources beside what they belong to. Use notes, frames and a Kanban board to show a plan, not to repeat what the drawing already says.
 
 ## When an edit is refused
 
