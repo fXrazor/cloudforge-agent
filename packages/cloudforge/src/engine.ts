@@ -136,6 +136,8 @@ export interface StartInput {
   readonly base?: NodeJS.ProcessEnv
   /** How long to wait for the engine to report its address. */
   readonly timeoutMs?: number
+  /** How long a stopping engine may take before it is ended. */
+  readonly stopTimeoutMs?: number
   readonly extras?: Extras
 }
 
@@ -168,7 +170,10 @@ export async function start(input: StartInput): Promise<Running> {
   child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk.toString()))
   const stop = async () => {
     child.stdin.end()
+    // A hung engine must not hold up CloudForge closing or starting a new one.
+    const timer = setTimeout(() => child.kill("SIGKILL"), input.stopTimeoutMs ?? 5_000)
     await exited
+    clearTimeout(timer)
   }
   const url = await Promise.race([firstUrl(child.stdout, exited, input.timeoutMs ?? 60_000), failed]).catch(
     async (cause: Error) => {

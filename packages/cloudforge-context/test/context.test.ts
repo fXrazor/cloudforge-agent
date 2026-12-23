@@ -226,6 +226,28 @@ describe("Comments", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  test("opens a quiz only when every question is complete and about real blocks", () => {
+    const commentsFile = path.join(mkdtempSync(path.join(tmpdir(), "cf-quiz-")), "abc.json")
+    const context = Context.open({ ...options, commentsFile })
+    const file = path.join(path.dirname(commentsFile), "abc.quiz.json")
+    const question = {
+      question: "What does azurerm_subnet.app give out?",
+      options: ["Private addresses", "Public addresses"],
+      answer: 0,
+      why: "A subnet is a private range.",
+    }
+    const ask = (...questions: unknown[]) => Tools.call(context, "cloudforge_quiz", { title: "Subnets", questions })
+    expect(ask()).toContain("Give 1 to 15")
+    expect(ask({ ...question, answer: 2 })).toContain("counted from 0")
+    expect(ask({ ...question, options: ["a", "A"] })).toContain("same option twice")
+    expect(ask({ ...question, why: "" })).toContain("needs question and why")
+    expect(ask(question, { ...question, why: "See azurerm_subnet.nope." })).toContain("azurerm_subnet.nope")
+    expect(existsSync(file)).toBe(false)
+    expect(ask(question)).toContain("is open in AI Studio with 1 questions")
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ version: 1, title: "Subnets", questions: [question] })
+    expect(Tools.call(Context.open(options), "cloudforge_quiz", { questions: [question] })).toContain("not available")
+  })
+
   test("looks up canvas edits and keeps proposed ones on the comment for the user to apply", () => {
     const commentsFile = path.join(mkdtempSync(path.join(tmpdir(), "cf-edits-")), "comments.json")
     const context = Context.open({ ...options, commentsFile })

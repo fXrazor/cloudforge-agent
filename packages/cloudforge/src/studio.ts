@@ -255,6 +255,8 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
           const mapped = translate(event, names)
           if (mapped) listener(mapped)
         }
+        // An engine that exits closes the stream without an error; Studio still has to hear about it.
+        if (!signal.aborted) listener({ type: "disconnected", message: "The AI engine closed the connection." })
       } catch (error) {
         if (!signal.aborted)
           listener({ type: "disconnected", message: error instanceof Error ? error.message : String(error) })
