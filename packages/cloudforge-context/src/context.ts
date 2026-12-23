@@ -8,6 +8,7 @@ import { Quiz } from "./quiz.js"
 import { Graph } from "./graph.js"
 import { Rules } from "./rules.js"
 import { Search } from "./search.js"
+import { Superpower } from "./superpower.js"
 
 export interface Options extends Graph.BuildInput {
   /** Where the graph JSON is kept between runs. Without it the graph lives in memory only. */
@@ -29,6 +30,7 @@ const defaults = {
   impact: 1500,
   comments: 1500,
   canvas: 1800,
+  superpower: 1100,
 }
 
 /**
@@ -87,6 +89,11 @@ export function open(options: Options) {
     }, new Map<string, Graph.Edge[]>())
     return state.adjacency.get(id) ?? []
   }
+  const book = Superpower.load(options.skillDirs ?? [])
+  // A conversation is known by its `seen` set, so a run ends with its conversation.
+  const runs = new WeakMap<Set<string>, Superpower.Run>()
+  const alone = new Set<string>()
+  const skillNodes = () => new Map(graph().nodes.flatMap((node) => (node.kind === "skill" ? [[node.label, node]] : [])))
 
   return {
     graph,
@@ -129,7 +136,7 @@ export function open(options: Options) {
                 .map((node) => `${node.label} at ${node.file}:${node.line}: ${node.summary}`)
                 .join(" | ")}`
             : "Diagnostics: none.",
-        `Skills: ${count("skill")} skills in ${count("section")} sections, fetched on demand with cloudforge_skill.`,
+        `Skills: ${count("skill")} skills in ${count("section")} sections, fetched on demand with cloudforge_skill.${book.workflows.length ? " For work with more than one step, cloudforge_superpower picks the right ones and gives them step by step." : ""}`,
         "Pull more with cloudforge_search, cloudforge_node, cloudforge_neighbors and cloudforge_path. Facts come from this graph only: if it is not here, say so.",
       ]
         .filter(Boolean)
@@ -401,6 +408,68 @@ export function open(options: Options) {
           : `## ${hit.node.label}\n${hit.node.body ?? hit.node.summary}`
       })
       return fit(parts, input.budget ?? defaults.skill)
+    },
+
+    /** Routes a task to a workflow and hands out one step at a time. See superpower.ts. */
+    superpower(input: Superpower.Input, seen: Set<string> = alone) {
+      const installed = skillNodes()
+      if (!book.workflows.length) return "No workflows are installed here. Do the task directly with the other tools."
+      if (input.about) return Superpower.describe(book, input.about, installed)
+
+      const running = runs.get(seen)
+      if (input.stop) {
+        runs.delete(seen)
+        return running ? Superpower.stopped(running) : "No workflow was running."
+      }
+      if (input.outcome) {
+        const known = !!running && (!input.workflow || input.workflow === running.workflow.id)
+        const run = known ? running : Superpower.restore(book, input, graph().nodes)
+        if (!run) return `No workflow is running in this conversation. ${Superpower.menu(book)}`
+        // The same report twice, after a lost answer: show where the work is instead of moving on again.
+        if (known && input.step !== undefined && input.step !== run.step + 1)
+          return show(run, `Step ${input.step} was already reported.`)
+        const next = Superpower.record(run, input.outcome, input.note)
+        if (next === "finished") {
+          runs.delete(seen)
+          return Superpower.finished(run)
+        }
+        runs.set(seen, run)
+        if (next === "next") return show(run)
+        return Superpower.recovery(book, run, next)
+      }
+      if (!input.task && !input.workflow)
+        return running ? [...Superpower.progress(running), show(running)].join("\n") : Superpower.menu(book)
+
+      const ranked = Superpower.rank(book, input.task ?? "")
+      const workflow = input.workflow ? book.workflows.find((item) => item.id === input.workflow) : ranked[0]?.workflow
+      if (!workflow)
+        return `${input.workflow ? `There is no workflow "${input.workflow}".` : "No workflow fits this task, so do it directly with the other tools."} ${Superpower.menu(book)}`
+      const task = (input.task ?? "").trim()
+      const run = Superpower.begin(workflow, task, Superpower.providerOf(task, graph().nodes))
+      runs.set(seen, run)
+      return show(run, Superpower.opening(run, ranked))
+
+      function show(run: Superpower.Run, first = "") {
+        const step = run.workflow.steps[run.step]
+        const skills = Superpower.skillsOf(step, run.provider, new Set(installed.keys()))
+        const guidance = skills.found.flatMap((name) => {
+          const skill = installed.get(name)!
+          const only = name === step.skill ? step.sections : undefined
+          return graph()
+            .nodes.filter((node) => node.kind === "section" && node.id.startsWith(`${skill.id}#`))
+            .filter((node) => !only || only.some((heading) => node.label === `${name}: ${heading}`))
+            .map((node) => {
+              const sent = seen.has(node.id)
+              seen.add(node.id)
+              return sent ? `### ${node.label}\n(already sent in this conversation)` : `### ${node.label}\n${node.body}`
+            })
+        })
+        // The call that goes on comes before the guidance, so that a small budget cuts text and never the way on.
+        return fit(
+          [first, ...Superpower.card(book, run, skills, installed), ...guidance].filter(Boolean),
+          input.budget ?? defaults.superpower,
+        )
+      }
     },
   }
 }

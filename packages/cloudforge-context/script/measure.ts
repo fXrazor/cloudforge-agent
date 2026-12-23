@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { Context } from "../src/context"
 import { Graph } from "../src/graph"
+import { Superpower } from "../src/superpower"
 
 const split = process.argv.indexOf("--", 2)
 const args = split === -1 ? process.argv.slice(2) : process.argv.slice(2, split)
@@ -33,6 +34,21 @@ const perAsk = asks.map((ask) => {
   ]
   return { ask, address, tokens: pulled.reduce((sum, text) => sum + tokens(text), 0) }
 })
+// What a workflow costs when every step is taken, and its largest step, against loading every skill up front.
+const workflows = Superpower.load(skillDirs).workflows.map((workflow) => {
+  const seen = new Set<string>()
+  const steps = workflow.steps.map((_, index) =>
+    tokens(context.superpower(index ? { outcome: "done" } : { workflow: workflow.id, task: "azure" }, seen)),
+  )
+  return {
+    workflow: workflow.id,
+    steps: steps.length,
+    largest: Math.max(...steps),
+    all: steps.reduce((a, b) => a + b, 0),
+  }
+})
+const started = performance.now()
+Array.from({ length: 200 }).forEach(() => context.superpower({ task: "review my network security" }, new Set()))
 console.log(
   JSON.stringify(
     {
@@ -44,6 +60,8 @@ console.log(
       briefTokens: brief,
       asks: perAsk,
       averageAskTokens: Math.round(perAsk.reduce((sum, ask) => sum + ask.tokens, 0) / perAsk.length),
+      workflows,
+      superpowerMilliseconds: Number(((performance.now() - started) / 200).toFixed(2)),
       reduction: `${(naive / (brief + perAsk.reduce((sum, ask) => sum + ask.tokens, 0) / perAsk.length)).toFixed(1)}x`,
     },
     null,

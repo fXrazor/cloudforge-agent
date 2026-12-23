@@ -1,0 +1,545 @@
+{
+  "version": 1,
+  "skills": {
+    "cloudforge-study-tutor": {
+      "version": "1",
+      "needs": [
+        "cloudforge-official-docs"
+      ],
+      "inputs": "the question with its options; what the user answered, if anything",
+      "outputs": "a hint, an explanation or a look back, in the chat",
+      "tools": [],
+      "check": "Before the user answered, nothing you wrote points to an option.",
+      "fails": "If the question is incomplete, ask the user for the missing part."
+    },
+    "cloudforge-official-docs": {
+      "version": "1",
+      "inputs": "one rule or service to look up",
+      "outputs": "the rule, one quoted sentence, the title and address of the page",
+      "tools": [
+        "cloudforge_search_docs"
+      ],
+      "check": "Every rule has a page, or says that it was not confirmed.",
+      "fails": "Search once more with the service name only. Still nothing: say it could not be confirmed and go on."
+    },
+    "cloudforge-architecture-planning": {
+      "version": "1",
+      "inputs": "what the user wants to build and why",
+      "optional": "provider, region, budget, what exists already",
+      "outputs": "the list of resources with what contains them, what they need and why they are there",
+      "tools": [
+        "cloudforge_brief",
+        "cloudforge_search",
+        "cloudforge_list_templates",
+        "cloudforge_get_template"
+      ],
+      "check": "Every resource has a container, a reason and an address that is not taken.",
+      "fails": "If the wish contradicts itself, show the two options in one sentence each and let the user choose."
+    },
+    "cloudforge-mcp-workflow": {
+      "needs": [
+        "cloudforge-architecture-planning"
+      ],
+      "inputs": "the agreed list of resources; the current source revision",
+      "outputs": "one proposal with complete files, or live edits",
+      "tools": [
+        "cloudforge_read_architecture_context",
+        "cloudforge_explain_resource",
+        "cloudforge_submit_proposal",
+        "cloudforge_live_status",
+        "cloudforge_live_claim",
+        "cloudforge_live_read",
+        "cloudforge_live_edit"
+      ],
+      "approval": "The user reviews a proposal before it is written. Live edits need the user's switch in the Agents tab.",
+      "check": "The answer of the tool says the proposal was accepted for review, or the edit was written.",
+      "fails": "Revision changed: read the architecture again and send the change for the new revision. Validation errors: fix the named block and send it again."
+    },
+    "cloudforge-live-editing": {
+      "version": "1",
+      "inputs": "the change, as a list of blocks",
+      "outputs": "small edits, each undoable, and a list of what changed",
+      "tools": [
+        "cloudforge_live_status",
+        "cloudforge_live_claim",
+        "cloudforge_live_read",
+        "cloudforge_live_edit"
+      ],
+      "approval": "The user's live editing switch in the Agents tab. When it is off, use cloudforge_submit_proposal.",
+      "check": "cloudforge_live_read shows the block as you meant it.",
+      "fails": "Changed or claimed by someone else: read again, or take other work."
+    },
+    "cloudforge-learning-overlay": {
+      "version": "1",
+      "inputs": "the resources of the question and the possible connections",
+      "outputs": "a board on which possible connections are drawings",
+      "tools": [
+        "cloudforge_canvas",
+        "cloudforge_comment"
+      ],
+      "approval": "The user presses Apply on every drawing you suggest.",
+      "check": "Before the answer all candidates look the same. No wrong connection is in the Terraform.",
+      "fails": "The Quiz tab builds the board for questions it recognises: point the user to See it on the canvas."
+    },
+    "cloudforge-validation": {
+      "version": "1",
+      "inputs": "the area, block or change to check",
+      "outputs": "findings with block, file, line and fix",
+      "tools": [
+        "cloudforge_review",
+        "cloudforge_impact",
+        "cloudforge_neighbors",
+        "cloudforge_path"
+      ],
+      "check": "Every finding names a block that is in the graph.",
+      "fails": "If the graph is out of date, call cloudforge_brief and look at its revision."
+    },
+    "cloudforge-documentation": {
+      "version": "1",
+      "inputs": "the blocks or the decision to write about",
+      "outputs": "a page, a runbook or a decision record, suggested on the canvas",
+      "tools": [
+        "cloudforge_node",
+        "cloudforge_neighbors",
+        "cloudforge_canvas",
+        "cloudforge_comment"
+      ],
+      "approval": "The user presses Apply before a page is added.",
+      "check": "Every fact in it is in the graph or came from the user.",
+      "fails": "If comments are off, give the text in the chat."
+    },
+    "cloudforge-learning-lab": {
+      "inputs": "what the user wants to practise and their level",
+      "outputs": "a small lab with a scenario, exercises and a way to check them",
+      "tools": [
+        "cloudforge_list_templates",
+        "cloudforge_get_template",
+        "cloudforge_quiz"
+      ],
+      "check": "Each exercise can be checked with a tool or a page.",
+      "fails": "No template fits: use the user's own architecture as the lab."
+    },
+    "cloudforge-diagram-authoring": {
+      "inputs": "the resources of the design",
+      "outputs": "references that make the canvas nest and connect them",
+      "tools": [
+        "cloudforge_neighbors"
+      ],
+      "check": "Children refer to their container by reference, not by name."
+    },
+    "cloudforge-visual-layout": {
+      "inputs": "the resources of the design",
+      "outputs": "files by responsibility and stable names",
+      "tools": [
+        "cloudforge_search"
+      ],
+      "check": "No block address changes that did not have to."
+    },
+    "cloudforge-topology-azure-hub-spoke": {
+      "providers": [
+        "azure"
+      ],
+      "inputs": "address ranges and workloads",
+      "outputs": "the Azure network layout",
+      "tools": [
+        "cloudforge_get_topology_blueprint"
+      ],
+      "check": "No address ranges overlap."
+    },
+    "cloudforge-topology-aws-vpc": {
+      "providers": [
+        "aws"
+      ],
+      "inputs": "address range and zones",
+      "outputs": "the AWS network layout",
+      "tools": [
+        "cloudforge_get_topology_blueprint"
+      ],
+      "check": "No address ranges overlap."
+    },
+    "cloudforge-topology-gcp-network": {
+      "providers": [
+        "google"
+      ],
+      "inputs": "regions and workloads",
+      "outputs": "the Google Cloud network layout",
+      "tools": [
+        "cloudforge_get_topology_blueprint"
+      ],
+      "check": "No address ranges overlap."
+    },
+    "cloudforge-topology-kubernetes": {
+      "providers": [
+        "kubernetes"
+      ],
+      "inputs": "the cloud and the workloads",
+      "outputs": "the cluster and its network",
+      "tools": [
+        "cloudforge_get_topology_blueprint"
+      ],
+      "check": "The cluster has room for its nodes and pods."
+    }
+  },
+  "workflows": [
+    {
+      "id": "study-question",
+      "title": "Learn from an exam question",
+      "words": "exam question certification quiz practice test answer option hint az-104 az-305 az-900 aws saa clf ace pca terraform associate cka study learn",
+      "phrases": [
+        "which of the following",
+        "can you associate",
+        "you need to ensure",
+        "what should you",
+        "which subnet",
+        "exam question",
+        "give me a hint",
+        "your company has",
+        "a company has",
+        "each correct answer"
+      ],
+      "inputs": "the question text",
+      "steps": [
+        {
+          "title": "Read the question",
+          "skill": "cloudforge-study-tutor",
+          "sections": [
+            "Read the question"
+          ],
+          "result": "what is asked, in one or two sentences"
+        },
+        {
+          "title": "Find the rule",
+          "skill": "cloudforge-official-docs",
+          "sections": [
+            "Find the page",
+            "Say where it comes from"
+          ],
+          "result": "the deciding rule and its page, for yourself: do not tell the user yet"
+        },
+        {
+          "title": "Hint until the user answers",
+          "skill": "cloudforge-study-tutor",
+          "sections": [
+            "Give one hint at a time"
+          ],
+          "result": "one hint, then wait for the user",
+          "waits": true
+        },
+        {
+          "title": "Explain",
+          "skill": "cloudforge-study-tutor",
+          "sections": [
+            "Explain the answer"
+          ],
+          "result": "why it is right and why the others are not, with the page"
+        },
+        {
+          "title": "Show it on the canvas",
+          "skill": "cloudforge-learning-overlay",
+          "sections": [
+            "Drawings and Terraform",
+            "After the answer"
+          ],
+          "result": "the resources of the question on the board",
+          "optional": true
+        },
+        {
+          "title": "Look back",
+          "skill": "cloudforge-study-tutor",
+          "sections": [
+            "Look back"
+          ],
+          "result": "what to go over and one next thing"
+        }
+      ]
+    },
+    {
+      "id": "build-architecture",
+      "title": "Design and build an architecture",
+      "words": "build create design deploy new infrastructure network web app database cluster landing zone hub spoke vpc vnet kubernetes platform environment add",
+      "phrases": [
+        "build me",
+        "design a",
+        "design an",
+        "create a",
+        "create an",
+        "set up a",
+        "i want to deploy",
+        "i need a",
+        "add a"
+      ],
+      "inputs": "what it is for",
+      "steps": [
+        {
+          "title": "Plan the parts",
+          "skill": "cloudforge-architecture-planning",
+          "sections": [
+            "Ask what decides the design",
+            "Write the parts list first",
+            "What contains what"
+          ],
+          "result": "the list of resources, shown to the user",
+          "waits": true
+        },
+        {
+          "title": "Lay out the network",
+          "skill": "cloudforge-topology-{provider}",
+          "result": "ranges and subnets",
+          "optional": true
+        },
+        {
+          "title": "Write it",
+          "skill": "cloudforge-mcp-workflow",
+          "also": [
+            "cloudforge-diagram-authoring"
+          ],
+          "result": "one proposal with the complete files, or live edits"
+        },
+        {
+          "title": "Check it",
+          "skill": "cloudforge-validation",
+          "sections": [
+            "Review with the rules",
+            "Read a result"
+          ],
+          "result": "findings of high severity fixed or named"
+        },
+        {
+          "title": "Write down why",
+          "skill": "cloudforge-documentation",
+          "sections": [
+            "A decision record",
+            "A page on a block"
+          ],
+          "result": "the main decision on the canvas",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "improve-architecture",
+      "title": "Review and improve an architecture",
+      "words": "improve review secure security harden safer reliability reliable cost cheaper reduce wrong problem finding best practice audit refactor optimise optimize",
+      "phrases": [
+        "what is wrong",
+        "what's wrong",
+        "how can i improve",
+        "is this secure",
+        "review my",
+        "review this",
+        "harden the",
+        "make it cheaper"
+      ],
+      "steps": [
+        {
+          "title": "Review with the rules",
+          "skill": "cloudforge-validation",
+          "sections": [
+            "Review with the rules"
+          ],
+          "result": "findings by severity"
+        },
+        {
+          "title": "See what a fix touches",
+          "skill": "cloudforge-validation",
+          "sections": [
+            "See what a change touches"
+          ],
+          "result": "the change, and what depends on it; ask before you go on",
+          "waits": true
+        },
+        {
+          "title": "Make the change",
+          "skill": "cloudforge-live-editing",
+          "sections": [
+            "Claim, read, edit",
+            "When an edit is refused"
+          ],
+          "result": "live edits, or one proposal when live editing is off"
+        },
+        {
+          "title": "Check again",
+          "skill": "cloudforge-validation",
+          "sections": [
+            "Review with the rules"
+          ],
+          "result": "the same review, now without the fixed findings"
+        }
+      ]
+    },
+    {
+      "id": "practice-lab",
+      "title": "Practise with a lab",
+      "words": "lab exercise practise practice hands-on challenge scenario learn train beginner course module",
+      "phrases": [
+        "give me a lab",
+        "hands-on",
+        "i want to practise",
+        "i want to practice",
+        "give me a challenge",
+        "teach me"
+      ],
+      "inputs": "what to practise",
+      "steps": [
+        {
+          "title": "Choose the lab",
+          "skill": "cloudforge-learning-lab",
+          "result": "one small lab, what it costs to run, and what it teaches",
+          "waits": true
+        },
+        {
+          "title": "Work through it",
+          "skill": "cloudforge-study-tutor",
+          "sections": [
+            "Give one hint at a time"
+          ],
+          "result": "one exercise at a time, checked with a tool",
+          "waits": true
+        },
+        {
+          "title": "Quiz",
+          "skill": "cloudforge-learning-lab",
+          "sections": [],
+          "result": "five questions about this lab with cloudforge_quiz",
+          "optional": true
+        },
+        {
+          "title": "Look back",
+          "skill": "cloudforge-study-tutor",
+          "sections": [
+            "Look back"
+          ],
+          "result": "what to go over and one next thing"
+        }
+      ]
+    },
+    {
+      "id": "fix-problem",
+      "title": "Find and fix a problem",
+      "words": "error fail failed failing broken fix troubleshoot debug diagnostic validate plan apply invalid cannot connect reach",
+      "phrases": [
+        "does not work",
+        "doesn't work",
+        "why does",
+        "getting an error",
+        "error:",
+        "cannot reach",
+        "can't reach",
+        "plan fails",
+        "apply failed"
+      ],
+      "inputs": "the error text or what does not work",
+      "steps": [
+        {
+          "title": "Read the error",
+          "skill": "cloudforge-validation",
+          "sections": [
+            "Read a result"
+          ],
+          "result": "the block and the cause in plain words"
+        },
+        {
+          "title": "Confirm the rule",
+          "skill": "cloudforge-official-docs",
+          "sections": [
+            "Find the page",
+            "Nothing found"
+          ],
+          "result": "the page that says so",
+          "optional": true
+        },
+        {
+          "title": "See what a fix touches",
+          "skill": "cloudforge-validation",
+          "sections": [
+            "See what a change touches"
+          ],
+          "result": "the smallest fix, and what depends on it; ask before you go on",
+          "waits": true
+        },
+        {
+          "title": "Fix it",
+          "skill": "cloudforge-live-editing",
+          "sections": [
+            "Claim, read, edit",
+            "When an edit is refused"
+          ],
+          "result": "live edits, or one proposal when live editing is off"
+        }
+      ]
+    },
+    {
+      "id": "document-architecture",
+      "title": "Document an architecture",
+      "words": "document documentation describe runbook adr decision record page readme explain handover notes",
+      "phrases": [
+        "write documentation",
+        "document this",
+        "write a runbook",
+        "decision record"
+      ],
+      "steps": [
+        {
+          "title": "Get the facts",
+          "skill": "cloudforge-validation",
+          "sections": [
+            "See what a change touches"
+          ],
+          "result": "the blocks worth a page: those that most others depend on"
+        },
+        {
+          "title": "Write it",
+          "skill": "cloudforge-documentation",
+          "result": "pages, a runbook or a decision record, suggested on the canvas"
+        }
+      ]
+    },
+    {
+      "id": "work-together",
+      "title": "Work on one architecture with several agents",
+      "words": "several multiple agents together parallel team split coordinate share simultaneously live",
+      "phrases": [
+        "several agents",
+        "multiple agents",
+        "with the other agent",
+        "in parallel",
+        "split the work"
+      ],
+      "steps": [
+        {
+          "title": "See who works where",
+          "skill": "cloudforge-live-editing",
+          "sections": [
+            "See who works where"
+          ],
+          "result": "the area you take, by block address"
+        },
+        {
+          "title": "Do your part",
+          "skill": "cloudforge-live-editing",
+          "sections": [
+            "Claim, read, edit",
+            "When an edit is refused"
+          ],
+          "result": "small edits in your area only"
+        },
+        {
+          "title": "Check what came together",
+          "skill": "cloudforge-validation",
+          "sections": [
+            "Review with the rules"
+          ],
+          "result": "findings in and around your area"
+        },
+        {
+          "title": "Hand over",
+          "skill": "cloudforge-live-editing",
+          "sections": [
+            "Hand over"
+          ],
+          "result": "what changed and what is left"
+        }
+      ]
+    }
+  ]
+}
