@@ -84,7 +84,7 @@ const clouds: readonly (readonly [string, RegExp])[] = [
 ]
 const MAX_TRIES = 2
 /** Below this a task only shares a stray word with a workflow. Doing it directly is better than the wrong steps. */
-const MIN_SCORE = 2.5
+const MIN_SCORE = 3
 const strings = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string")
 

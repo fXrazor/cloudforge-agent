@@ -1,6 +1,6 @@
 ---
 name: cloudforge-documentation
-description: Write short, true documentation on the canvas: a page on a block, a runbook, a decision record.
+description: Write short, true documentation on the canvas, such as a page on a block, a runbook, a decision record.
 version: 1.0.0
 ---
 

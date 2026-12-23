@@ -110,6 +110,16 @@
       "check": "Every fact in it is in the graph or came from the user.",
       "fails": "If comments are off, give the text in the chat."
     },
+    "cloudforge-project-work": {
+      "version": "1",
+      "inputs": "the work or the page, and who asked for it",
+      "outputs": "Markdown pages in the docs folder of the project, with their status up to date",
+      "tools": [
+        "cloudforge_node"
+      ],
+      "check": "Every page has a type, its links point at files that exist, and no item is Done that was not checked.",
+      "fails": "If you may not write files, give the page in the chat."
+    },
     "cloudforge-learning-lab": {
       "inputs": "what the user wants to practise and their level",
       "outputs": "a small lab with a scenario, exercises and a way to check them",
@@ -467,6 +477,42 @@
             "When an edit is refused"
           ],
           "result": "live edits, or one proposal when live editing is off"
+        }
+      ]
+    },
+    {
+      "id": "track-work",
+      "title": "Plan and track work",
+      "words": "track tracking backlog kanban board status task tasks todo progress ticket milestone roadmap sprint cycle",
+      "phrases": [
+        "work item",
+        "work items",
+        "to do list",
+        "track the work",
+        "split this into tasks",
+        "what is left to do",
+        "project status"
+      ],
+      "steps": [
+        {
+          "title": "See what is there",
+          "skill": "cloudforge-project-work",
+          "sections": [
+            "What a page looks like",
+            "Work items"
+          ],
+          "result": "the work items that exist, and what is missing"
+        },
+        {
+          "title": "Write or update the items",
+          "skill": "cloudforge-project-work",
+          "sections": [
+            "Work items",
+            "Links",
+            "Keep the board true",
+            "Change with care"
+          ],
+          "result": "work items with a true status, and what comes next in one line"
         }
       ]
     },

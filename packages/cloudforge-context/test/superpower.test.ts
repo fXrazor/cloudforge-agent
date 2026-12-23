@@ -78,6 +78,8 @@ describe("Choosing a workflow", () => {
     ["terraform plan fails with Error: Invalid for_each argument", "fix-problem"],
     ["the app cannot connect to storage, fix it", "fix-problem"],
     ["write a runbook for the database failover", "document-architecture"],
+    ["track the work for the migration on a board", "track-work"],
+    ["split this into tasks and add them to the backlog", "track-work"],
     ["split the work with the other agent, you do the subnets", "work-together"],
   ])("%s", (task, id) => expect(Superpower.rank(book, task)[0]?.workflow.id).toBe(id))
 
