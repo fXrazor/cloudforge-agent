@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test"
-import { mkdtempSync, readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { Agent } from "@opencode/core/agent"
@@ -13,7 +13,7 @@ import { Effect } from "effect"
 import { testEffect } from "../../core/test/lib/effect"
 import { PluginTestLayer } from "../../core/test/plugin/fixture"
 import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
-import CloudForge, { guard } from "../index"
+import CloudForge, { guard, scoped } from "../index"
 
 const it = testEffect(PluginTestLayer)
 const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
@@ -34,6 +34,23 @@ const call = (snapshot: Tool.Snapshot, name: string, input: object) =>
     .pipe(Effect.map((result) => JSON.stringify(result)))
 
 describe("CloudForge plugin", () => {
+  it.live("gives each agent only the files of the architecture it started in", () =>
+    Effect.sync(() => {
+      const folder = mkdtempSync(path.join(tmpdir(), "cf-plugin-scopes-"))
+      const scopesFile = path.join(folder, "scopes.json")
+      const hub = path.join(folder, "hub")
+      writeFileSync(
+        scopesFile,
+        JSON.stringify({ [hub]: { engineFile: "hub.json", commentsFile: "hub-comments.json" } }),
+      )
+      expect(scoped({ scopesFile }, hub + path.sep)).toMatchObject({
+        engineFile: "hub.json",
+        commentsFile: "hub-comments.json",
+      })
+      expect(scoped({ scopesFile, engineFile: "other.json" }, path.join(folder, "spoke")).engineFile).toBeUndefined()
+    }),
+  )
+
   it.live("serves the context graph tools with CloudForge's own skills", () =>
     Effect.gen(function* () {
       yield* load()
@@ -44,6 +61,17 @@ describe("CloudForge plugin", () => {
       expect(yield* call(snapshot, "cloudforge_skill", { query: "hub spoke peering" })).toContain(
         "cloudforge-topology-azure-hub-spoke",
       )
+    }),
+  )
+
+  it.live("hands out a workflow step by step", () =>
+    Effect.gen(function* () {
+      yield* load()
+      const snapshot = yield* (yield* Tool.Service).snapshot()
+      expect(yield* call(snapshot, "cloudforge_superpower", { task: "review my network security" })).toContain(
+        "Step 1 of 4",
+      )
+      expect(yield* call(snapshot, "cloudforge_superpower", { outcome: "done" })).toContain("Step 2 of 4")
     }),
   )
 

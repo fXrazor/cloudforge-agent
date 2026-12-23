@@ -29,7 +29,8 @@ export function serve(
     const message = parse(text)
     if (!message) return send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
     if (message.id === undefined) return
-    if (!authorized()) return send({ jsonrpc: "2.0", id: message.id, error: { code: -32001, message: "Architecture access expired" } })
+    if (!authorized())
+      return send({ jsonrpc: "2.0", id: message.id, error: { code: -32001, message: "Architecture access expired" } })
     const reply = (result: object) => send({ jsonrpc: "2.0", id: message.id, result })
     if (message.method === "initialize")
       return reply({
@@ -37,18 +38,23 @@ export function serve(
           typeof message.params?.protocolVersion === "string" ? message.params.protocolVersion : "2025-06-18",
         capabilities: { tools: {} },
         serverInfo: { name: "cloudforge-context", version: "0.1.0" },
-        instructions: "Call cloudforge_brief first, then pull only what the task needs.",
+        instructions:
+          "Call cloudforge_brief first, then pull only what the task needs. For work with more than one step, start with cloudforge_superpower.",
       })
     if (message.method === "ping") return reply({})
     if (message.method === "tools/list") return reply({ tools: Tools.definitions })
     if (message.method === "tools/call") {
-      const text = Tools.call(
-        context,
-        String(message.params?.name),
-        (message.params?.arguments ?? {}) as Tools.Args,
-        seen,
-        author,
+      const text = attempt(() =>
+        Tools.call(
+          context,
+          String(message.params?.name),
+          (message.params?.arguments ?? {}) as Tools.Args,
+          seen,
+          author,
+        ),
       )
+      if (text instanceof Error)
+        return reply({ content: [{ type: "text", text: `That did not work: ${text.message}` }], isError: true })
       if (text === undefined)
         return send({ jsonrpc: "2.0", id: message.id, error: { code: -32602, message: "Unknown tool" } })
       return reply({ content: [{ type: "text", text }], isError: false })
@@ -82,6 +88,15 @@ function parse(text: string) {
   }
 }
 
+// Arguments of the wrong type must answer with an error, not end the server and with it the whole conversation.
+function attempt(work: () => string | undefined) {
+  try {
+    return work()
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error))
+  }
+}
+
 // A malformed line must answer with a parse error, not end the server.
 function json(text: string): unknown {
   try {
@@ -99,5 +114,11 @@ if (import.meta.main) {
   const expiry = Number(argv[lease + 2])
   const authorized = () => lease < 0 || (!!file && Date.now() < expiry && existsSync(file))
   if (!authorized()) throw new Error("Architecture access expired")
-  serve(Context.open(options(argv)), process.stdin, process.stdout, argv.includes("--author") ? author : undefined, authorized)
+  serve(
+    Context.open(options(argv)),
+    process.stdin,
+    process.stdout,
+    argv.includes("--author") ? author : undefined,
+    authorized,
+  )
 }

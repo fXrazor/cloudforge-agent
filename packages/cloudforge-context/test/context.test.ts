@@ -128,6 +128,7 @@ describe("Mcp", () => {
     send({ id: 2, method: "tools/list" })
     send({ id: 3, method: "tools/call", params: { name: "cloudforge_node", arguments: { ref: "var.location" } } })
     send({ id: 4, method: "tools/call", params: { name: "nope", arguments: {} } })
+    send({ id: 6, method: "tools/call", params: { name: "cloudforge_node", arguments: { ref: 5 } } })
     input.write("not json\n")
     await new Promise((resolve) => setImmediate(resolve))
     allowed = false
@@ -140,7 +141,8 @@ describe("Mcp", () => {
       "Azure region for every resource",
     )
     expect(replies.find((reply) => reply.id === 4)?.error).toBeDefined()
-    expect(replies).toHaveLength(6)
+    expect(replies.find((reply) => reply.id === 6)?.result?.content?.[0].text).toContain("did not work")
+    expect(replies).toHaveLength(7)
   })
 })
 
@@ -244,7 +246,11 @@ describe("Comments", () => {
     expect(ask(question, { ...question, why: "See azurerm_subnet.nope." })).toContain("azurerm_subnet.nope")
     expect(existsSync(file)).toBe(false)
     expect(ask(question)).toContain("is open in AI Studio with 1 questions")
-    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ version: 1, title: "Subnets", questions: [question] })
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
+      version: 1,
+      title: "Subnets",
+      questions: [question],
+    })
     expect(Tools.call(Context.open(options), "cloudforge_quiz", { questions: [question] })).toContain("not available")
   })
 
