@@ -1385,8 +1385,8 @@
       "id": "ability:add_pattern",
       "kind": "ability",
       "label": "Add a template",
-      "about": "Adds a ready-made drawing.",
-      "words": "new template pattern starter example",
+      "about": "Adds a ready-made drawing: a cloud pattern, or a diagram such as a sequence, entity relationship, timeline or org chart.",
+      "words": "new template pattern starter example diagram sequence erd class timeline gantt swot fishbone org chart kanban",
       "input": {
         "pattern": {
           "about": "Which one",
@@ -1395,7 +1395,36 @@
             "multi-region-vpc",
             "serverless-events",
             "zero-trust",
-            "post-mortem"
+            "post-mortem",
+            "mind-map",
+            "logic-tree",
+            "org-chart",
+            "work-breakdown",
+            "concept-map",
+            "flowchart",
+            "decision-tree",
+            "swimlanes",
+            "bpmn",
+            "data-flow",
+            "state",
+            "cycle",
+            "sequence",
+            "erd",
+            "class",
+            "use-case",
+            "c4",
+            "network",
+            "timeline",
+            "gantt",
+            "kanban",
+            "journey",
+            "fishbone",
+            "swot",
+            "priority-matrix",
+            "venn",
+            "pyramid",
+            "funnel",
+            "affinity"
           ]
         },
         "near": {
@@ -1458,7 +1487,7 @@
         "name": "stlogs",
         "in": "rg-production"
       },
-      "byHand": "Press / on the canvas",
+      "byHand": "Press / on the canvas, or paste Terraform on it or in the prompt bar",
       "terraform": true
     },
     {
@@ -1794,7 +1823,7 @@
       "kind": "ability",
       "label": "Lay out a mind map",
       "about": "Changes how a mind map grows and looks, or folds a branch.",
-      "words": "mind map direction collapse fold tidy layout colour shape line",
+      "words": "mind map direction collapse fold tidy layout colour shape line thick thin",
       "input": {
         "on": {
           "about": "The element: \"this\", its name, or its address",
@@ -1817,6 +1846,11 @@
             "curve",
             "elbow"
           ],
+          "optional": true
+        },
+        "thickness": {
+          "about": "How thick the lines are, 1 to 16: the whole map for its centre, else the line to this node",
+          "type": "number",
           "optional": true
         },
         "shape": {
