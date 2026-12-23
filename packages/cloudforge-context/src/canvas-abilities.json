@@ -44,6 +44,12 @@
       "about": "A documentation card"
     },
     {
+      "id": "element:board",
+      "kind": "element",
+      "label": "board",
+      "about": "A Kanban board with columns and cards"
+    },
+    {
       "id": "element:mind",
       "kind": "element",
       "label": "mind",
@@ -1382,6 +1388,138 @@
       "byHand": "More shapes, Diagram from Mermaid text"
     },
     {
+      "id": "ability:add_board",
+      "kind": "ability",
+      "label": "Add a Kanban board",
+      "about": "Adds a board with columns and cards for tracking work, such as the steps of a rollout.",
+      "words": "new kanban task board to do doing done backlog sprint plan work tickets",
+      "input": {
+        "title": {
+          "about": "Its name",
+          "type": "text",
+          "optional": true
+        },
+        "columns": {
+          "about": "Column titles, separated by commas; To do, Doing, Done when left out",
+          "type": "text",
+          "optional": true
+        },
+        "cards": {
+          "about": "Cards for the first column, one on each line",
+          "type": "text",
+          "optional": true
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        },
+        "side": {
+          "about": "Which side of it",
+          "type": "choice",
+          "choices": [
+            "right",
+            "left",
+            "above",
+            "below"
+          ],
+          "optional": true
+        },
+        "as": {
+          "about": "A short name, so that later edits in the same list can refer to it",
+          "type": "text",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "add_board",
+        "title": "Rollout",
+        "columns": "To do, Doing, Done",
+        "cards": "Create the network\nDeploy the VM"
+      },
+      "byHand": "Kanban in the Design section of the library"
+    },
+    {
+      "id": "ability:edit_board",
+      "kind": "ability",
+      "label": "Change a Kanban board",
+      "about": "Adds, moves, changes or deletes one card or column of a Kanban board. A card can be about a resource.",
+      "words": "kanban card task ticket column move done assign owner due date limit wip",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "change": {
+          "about": "What to do",
+          "type": "choice",
+          "choices": [
+            "add card",
+            "move card",
+            "change card",
+            "delete card",
+            "add column",
+            "change column",
+            "delete column"
+          ]
+        },
+        "card": {
+          "about": "The title of the card",
+          "type": "text",
+          "optional": true
+        },
+        "column": {
+          "about": "The title of the column; for a card, where it goes",
+          "type": "text",
+          "optional": true
+        },
+        "to": {
+          "about": "A new title for the card or column",
+          "type": "text",
+          "optional": true
+        },
+        "note": {
+          "about": "Notes on the card",
+          "type": "text",
+          "optional": true
+        },
+        "owner": {
+          "about": "Who does it",
+          "type": "text",
+          "optional": true
+        },
+        "due": {
+          "about": "Due date, as 2026-01-31",
+          "type": "text",
+          "optional": true
+        },
+        "about": {
+          "about": "The resource or drawing the card is about",
+          "type": "element",
+          "optional": true
+        },
+        "tags": {
+          "about": "Tags, separated by commas",
+          "type": "text",
+          "optional": true
+        },
+        "limit": {
+          "about": "Most cards the column should hold at once",
+          "type": "number",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "edit_board",
+        "on": "Rollout",
+        "change": "add card",
+        "card": "Check the backup",
+        "column": "To do",
+        "about": "vm-application"
+      },
+      "byHand": "Drag a card, click it, or use the column menu"
+    },
+    {
       "id": "ability:add_pattern",
       "kind": "ability",
       "label": "Add a template",
@@ -1417,6 +1555,7 @@
             "timeline",
             "gantt",
             "kanban",
+            "kanban-rollout",
             "journey",
             "fishbone",
             "swot",
@@ -1926,6 +2065,11 @@
     },
     {
       "source": "ability:rename",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -1967,6 +2111,11 @@
     {
       "source": "ability:connect",
       "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:board",
       "relation": "works on"
     },
     {
@@ -2026,6 +2175,11 @@
     },
     {
       "source": "ability:move",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2066,6 +2220,11 @@
     },
     {
       "source": "ability:put_in",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2106,6 +2265,11 @@
     },
     {
       "source": "ability:resize",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2142,6 +2306,11 @@
     {
       "source": "ability:match_size",
       "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:board",
       "relation": "works on"
     },
     {
@@ -2201,6 +2370,11 @@
     },
     {
       "source": "ability:align",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2241,6 +2415,11 @@
     },
     {
       "source": "ability:duplicate",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2281,6 +2460,11 @@
     },
     {
       "source": "ability:delete",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2307,6 +2491,11 @@
     {
       "source": "ability:style",
       "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:board",
       "relation": "works on"
     },
     {
@@ -2371,6 +2560,11 @@
     },
     {
       "source": "ability:layer",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2411,6 +2605,11 @@
     },
     {
       "source": "ability:group",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2447,6 +2646,11 @@
     {
       "source": "ability:lock",
       "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:board",
       "relation": "works on"
     },
     {
@@ -2536,6 +2740,11 @@
     },
     {
       "source": "ability:add_frame",
+      "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2567,6 +2776,21 @@
     {
       "source": "ability:add_diagram",
       "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_board",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_board",
+      "target": "ability:edit_board",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:edit_board",
+      "target": "element:board",
       "relation": "works on"
     },
     {
@@ -2687,6 +2911,11 @@
     {
       "source": "ability:write_page",
       "target": "element:card",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:board",
       "relation": "works on"
     },
     {
