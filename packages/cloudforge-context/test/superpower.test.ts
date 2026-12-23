@@ -24,6 +24,7 @@ const service = [
   "cloudforge_live_claim",
   "cloudforge_live_read",
   "cloudforge_live_edit",
+  "cloudforge_live_canvas",
 ]
 
 describe("The shipped workflows", () => {
@@ -77,6 +78,8 @@ describe("Choosing a workflow", () => {
     ["terraform plan fails with Error: Invalid for_each argument", "fix-problem"],
     ["the app cannot connect to storage, fix it", "fix-problem"],
     ["write a runbook for the database failover", "document-architecture"],
+    ["track the work for the migration on a board", "track-work"],
+    ["split this into tasks and add them to the backlog", "track-work"],
     ["split the work with the other agent, you do the subnets", "work-together"],
   ])("%s", (task, id) => expect(Superpower.rank(book, task)[0]?.workflow.id).toBe(id))
 
@@ -173,7 +176,7 @@ describe("A run", () => {
 
   test("describes a skill: what it takes, gives, needs and may use", () => {
     const answer = open().superpower({ about: "live-editing" })
-    expect(answer).toContain("cloudforge-live-editing 1.0.0")
+    expect(answer).toContain("cloudforge-live-editing 1.1.0")
     expect(answer).toContain("cloudforge_live_claim")
     expect(answer).toContain("improve-architecture")
     expect(open().superpower({ about: "nope" })).toContain("There is no skill")
