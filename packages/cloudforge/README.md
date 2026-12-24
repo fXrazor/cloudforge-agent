@@ -75,8 +75,14 @@ OpenCode name or logo.
 
 `src/studio.ts` is the small surface CloudForge AI Studio uses from the extension host: agents, models, sessions,
 prompt, agent and model switch, interrupt, permission replies, and engine events mapped to Studio events (`busy`,
-`idle`, `failed`, `text`, `reasoning`, `tool`, `permission`). `Engine.start({ extras })` takes the plugin, local MCP
+`idle`, `failed`, `text`, `reasoning`, `tool`, `permission`, `question`, `answered`). A helper agent's permission
+requests and questions carry the session of the chat that started it, with the helper's own in `askedBy`; the reply
+goes there. A form the panel cannot show is cancelled at once, so an agent never waits for nobody. `Engine.start({ extras })` takes the plugin, local MCP
 servers (CloudForge's service with a scoped grant gives agents `submit_proposal`) and model providers.
+
+The engine config denies `execute` (Code Mode), so agents get every plugin and MCP tool by its own name. Left on, a
+model has to write a JavaScript program to reach CloudForge's tools, which small models cannot do, and AI Studio only
+sees `execute` run. OpenCode's session, machine, automation and artifact tools are denied as well.
 
 `bun run bundle` writes what ships next to the engine binary:
 

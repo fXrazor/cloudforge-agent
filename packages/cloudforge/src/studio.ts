@@ -77,12 +77,38 @@ export type Event =
   | {
       readonly type: "permission"
       readonly sessionID: string
+      /** The helper's session when an agent this chat started is asking. The answer goes there. */
+      readonly askedBy?: string
       readonly id: string
       readonly action: string
       readonly resources: readonly string[]
       readonly message?: string
     }
+  | {
+      /** The agent waits for the person's answer. */
+      readonly type: "question"
+      readonly sessionID: string
+      readonly askedBy?: string
+      readonly id: string
+      readonly questions: readonly Question[]
+    }
+  | {
+      readonly type: "answered"
+      readonly sessionID: string
+      readonly askedBy?: string
+      readonly id: string
+      /** Nobody answered: the person skipped it or stopped the agent. */
+      readonly skipped: boolean
+    }
   | { readonly type: "disconnected"; readonly message: string }
+
+export interface Question {
+  readonly key: string
+  readonly title?: string
+  readonly text: string
+  readonly options: readonly { readonly value: string; readonly label: string; readonly description?: string }[]
+  readonly multiple: boolean
+}
 
 export function connect(engine: Pick<Engine.Running, "url" | "headers">, directory: string) {
   const client = OpenCode.make({ baseUrl: engine.url, headers: { ...engine.headers } })
@@ -99,9 +125,12 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
   return {
     async history(search?: string) {
       const page = await client.session.list({ directory, search, limit: 100, order: "desc" })
-      return page.data.filter(s => local(s.location.directory) && !s.parentID).map(s => ({
-        id: String(s.id), title: s.title ?? "Untitled chat",
-      }))
+      return page.data
+        .filter((s) => local(s.location.directory) && !s.parentID)
+        .map((s) => ({
+          id: String(s.id),
+          title: s.title ?? "Untitled chat",
+        }))
     },
 
     async read(sessionID: string) {
@@ -109,9 +138,10 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       const messages = await client.session.context({ sessionID })
       const items: { kind: "user" | "assistant"; id: string; text: string; reasoning: string }[] = []
       for (const message of messages) {
-        if (message.type === "user") items.push({ kind: "user", id: String(message.id), text: message.text, reasoning: "" })
+        if (message.type === "user")
+          items.push({ kind: "user", id: String(message.id), text: message.text, reasoning: "" })
         if (message.type !== "assistant") continue
-        const text = message.content.flatMap(part => part.type === "text" ? [part.text] : []).join("")
+        const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
         if (text) items.push({ kind: "assistant", id: String(message.id), text, reasoning: "" })
       }
       return { items, agent: session.agent, model: session.model }
@@ -122,8 +152,9 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       await checked(sessionID)
       if (before) {
         const messages = await client.session.context({ sessionID })
-        const index = messages.findIndex(m => m.type === "user" && m.id === before)
-        if (index < 1 || !messages.slice(0, index).some(m => m.type === "assistant")) throw new Error("Choose a completed turn")
+        const index = messages.findIndex((m) => m.type === "user" && m.id === before)
+        if (index < 1 || !messages.slice(0, index).some((m) => m.type === "assistant"))
+          throw new Error("Choose a completed turn")
       }
       const child = await client.session.fork({ sessionID, before })
       return { id: String(child.id) }
@@ -248,12 +279,36 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       await client.permission.reply({ sessionID, requestID, decision })
     },
 
+    async answer(sessionID: string, questionID: string, answer: Readonly<Record<string, string | readonly string[]>>) {
+      await client.session.form.reply({ sessionID, formID: questionID, answer })
+    },
+
+    /** The agent goes on without an answer. */
+    async skip(sessionID: string, questionID: string) {
+      await client.session.form.cancel({
+        sessionID,
+        formID: questionID,
+        message: "The user skipped this question. Go on with what you know and say what you assumed.",
+      })
+    },
+
     /** Streams engine events as Studio events until `signal` aborts. */
     async events(listener: (event: Event) => void, signal: AbortSignal) {
+      const parents = new Map<string, string>()
       try {
         for await (const event of client.event.subscribe({ signal })) {
+          if (event.type === "session.created" && event.data.parentID)
+            parents.set(String(event.data.sessionID), String(event.data.parentID))
+          if (event.type === "form.created" && !answerable(event.data.form)) {
+            // Nobody would ever see it, and the agent would wait for good.
+            const form = event.data.form
+            await client.session.form
+              .cancel({ sessionID: form.sessionID, formID: form.id, message: "This cannot be asked in CloudForge." })
+              .catch(() => undefined)
+            continue
+          }
           const mapped = translate(event, names)
-          if (mapped) listener(mapped)
+          if (mapped) listener(raise(mapped, parents))
         }
         // An engine that exits closes the stream without an error; Studio still has to hear about it.
         if (!signal.aborted) listener({ type: "disconnected", message: "The AI engine closed the connection." })
@@ -318,6 +373,17 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
       output: failed ? String((data.error as { message?: string })?.message ?? "") : text(data.content),
     }
   }
+  if (event.type === "form.created") {
+    const form = data.form as { id: string; sessionID: string; title: string; fields: readonly Field[] }
+    return {
+      type: "question",
+      sessionID: String(form.sessionID),
+      id: String(form.id),
+      questions: form.fields.map(question),
+    }
+  }
+  if (event.type === "form.replied" || event.type === "form.cancelled")
+    return { type: "answered", sessionID, id: String(data.id), skipped: event.type === "form.cancelled" }
   if (event.type === "permission.asked")
     return {
       type: "permission",
@@ -328,6 +394,43 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
       message: typeof data.message === "string" ? data.message : undefined,
     }
   return undefined
+}
+
+interface Field {
+  readonly key: string
+  readonly type: string
+  readonly title?: string
+  readonly description?: string
+  readonly options?: readonly { readonly value: string; readonly label: string; readonly description?: string }[]
+}
+
+function answerable(form: { readonly fields: readonly Field[] }) {
+  return form.fields.every((field) => field.type === "string" || field.type === "multiselect")
+}
+
+function question(field: Field): Question {
+  return {
+    key: field.key,
+    title: field.title,
+    text: field.description ?? field.title ?? field.key,
+    options: (field.options ?? []).map((option) => ({
+      value: option.value,
+      label: option.label,
+      description: option.description,
+    })),
+    multiple: field.type === "multiselect",
+  }
+}
+
+/** A helper agent (the Reviewer) works in a session of its own. What it asks belongs in the chat that started it. */
+export function raise(event: Event, parents: ReadonlyMap<string, string>): Event {
+  if (event.type !== "permission" && event.type !== "question" && event.type !== "answered") return event
+  const root = (id: string): string => {
+    const parent = parents.get(id)
+    return parent ? root(parent) : id
+  }
+  const sessionID = root(event.sessionID)
+  return sessionID === event.sessionID ? event : { ...event, sessionID, askedBy: event.sessionID }
 }
 
 function text(content: unknown) {
