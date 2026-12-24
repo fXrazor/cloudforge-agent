@@ -1747,7 +1747,7 @@
         "do": "set",
         "on": "this",
         "setting": "size",
-        "value": "Standard_B2s"
+        "value": "Standard_B2s_v2"
       },
       "byHand": "Configure",
       "terraform": true

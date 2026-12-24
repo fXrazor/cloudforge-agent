@@ -194,7 +194,7 @@ export const definitions = [
   {
     name: "cloudforge_quiz",
     description:
-      "Open a multiple-choice quiz in AI Studio that the user answers by clicking. Studio keeps the score and explains each answer from `why`. Use it when the user asks to be quizzed or tested. Look the blocks up first: every address a question names must exist. Wrong options must be believable mistakes, and only one option may be right.",
+      "Open a multiple-choice quiz in AI Studio that the user answers by clicking. Studio keeps the score and explains each answer from `why`. Use it when the user asks to be quizzed or tested. Look the blocks up first: every address a question names must exist. Write at the level of a professional certification exam: each question gives a situation with settings and limits and asks what to do, so that the user has to combine facts. Never ask what a service is or what a word means. Wrong options are what an experienced colleague could propose, each wrong for one stated reason, and only one option may be right.",
     inputSchema: {
       type: "object",
       properties: {
@@ -209,7 +209,7 @@ export const definitions = [
               question: { type: "string" },
               options: { type: "array", items: { type: "string" }, minItems: 2, maxItems: Quiz.limits.options },
               answer: { type: "integer", minimum: 0, description: "Position of the right option, counted from 0." },
-              why: { type: "string", description: "Why that option is right, in one or two sentences." },
+              why: { type: "string", description: "The rule that decides, then why each other option fails here." },
               topic: { type: "string", description: "The skill it tests, such as 'Subnets'. Used for weak areas." },
             },
             required: ["question", "options", "answer", "why"],
