@@ -579,7 +579,7 @@ test("authoritative end values replace accumulated deltas in the durable ended e
   })
 })
 
-test("tool input deltas are accumulated without being published", async () => {
+test("tool input is published while it is written, and stored once", async () => {
   const { published, publisher } = capture()
   await Effect.runPromise(
     Effect.forEach(
@@ -594,7 +594,8 @@ test("tool input deltas are accumulated without being published", async () => {
     ),
   )
 
-  expect(published.some((event) => event.type === "session.tool.input.delta")).toBe(false)
+  const deltas = published.flatMap((event) => (event.type === "session.tool.input.delta" ? [event.data] : []))
+  expect(deltas.map((data) => (data as { delta: string }).delta).join("")).toBe('{"path":"file.txt"}')
   expect(published.find((event) => event.type === "session.tool.input.ended.1")?.data).toMatchObject({
     text: '{"path":"file.txt"}',
   })
