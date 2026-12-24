@@ -1,7 +1,7 @@
 import type { IntegrationOAuthMethodRegistration } from "@opencode/plugin/effect/integration"
 import { define } from "@opencode/plugin/effect/plugin"
 import type { SessionRequest } from "@opencode/plugin/effect/session"
-import { Context, Deferred, Effect, Exit, Option, Schema, Semaphore } from "effect"
+import { Cause, Context, Deferred, Effect, Exit, Option, Schema, Semaphore } from "effect"
 import type { Server } from "node:http"
 import { App } from "../../app.js"
 import { Credential } from "../../credential.js"
@@ -13,6 +13,7 @@ import { OauthRedirect } from "../../oauth/redirect.js"
 import { Provider } from "../../provider.js"
 import { SessionAffinity } from "../../session/affinity.js"
 import type { PluginInternal } from "../internal.js"
+import { CodexLogin } from "./codex-login.js"
 import { configuredSettings } from "./configured.js"
 import { storedCredential } from "./credential-settings.js"
 import { OpenAISubscriptionModels } from "./openai-subscription-models.js"
@@ -254,7 +255,9 @@ export const OpenAIPlugin = define({
       const previous = chatgpt
       chatgpt =
         credential?.type === "oauth" &&
-        (credential.methodID === browserMethodID || credential.methodID === headlessMethodID)
+        (credential.methodID === browserMethodID ||
+          credential.methodID === headlessMethodID ||
+          credential.methodID === CodexLogin.methodID)
           ? credential
           : undefined
       return (
@@ -263,11 +266,40 @@ export const OpenAIPlugin = define({
       )
     })
 
+    // Reads Codex's own sign-in, and says on the connection when it stopped working.
+    const codex = CodexLogin.read.pipe(
+      Effect.onExit((exit) =>
+        Effect.gen(function* () {
+          if (chatgpt?.methodID !== CodexLogin.methodID) return
+          const connection = yield* ctx.integration.connection.active("openai")
+          if (!connection) return
+          const error = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
+          yield* ctx.integration.connection.status({
+            integrationID: "openai",
+            connection,
+            status: error instanceof Error ? { status: "needs_auth", message: error.message } : undefined,
+          })
+        }),
+      ),
+    )
     yield* ctx.integration.transform((editor) => {
       editor.method.update(browser(ctx.app))
       editor.method.update(headless(ctx.app))
+      editor.method.update({
+        integrationID: Integration.ID.make("openai"),
+        method: { id: CodexLogin.methodID, type: "oauth", label: CodexLogin.label },
+        authorize: () =>
+          Effect.succeed({
+            mode: "auto" as const,
+            url: "",
+            instructions: "Reading the Codex sign-in.",
+            callback: codex,
+          }),
+        refresh: () => codex,
+      })
     })
     yield* load()
+    if (chatgpt?.methodID === CodexLogin.methodID) yield* codex.pipe(Effect.ignore)
     // Temporary: the Codex list from models.dev, see openai-subscription-models.ts.
     const plan = yield* OpenAISubscriptionModels.track("openai-codex", ctx.provider.reload())
     // Config applies after provider plugins, so read it here: a custom baseURL may not decode zstd.

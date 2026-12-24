@@ -100,7 +100,7 @@ const request = Effect.fn(function* (
 })
 
 describe("OpenAIPlugin", () => {
-  it.effect("registers browser and headless ChatGPT OAuth methods", () =>
+  it.effect("registers browser, headless and local Codex OAuth methods", () =>
     Effect.gen(function* () {
       yield* addPlugin()
       const integrations = yield* Integration.Service
@@ -114,6 +114,11 @@ describe("OpenAIPlugin", () => {
           id: Integration.MethodID.make("chatgpt-headless"),
           type: "oauth",
           label: "Codex device code",
+        },
+        {
+          id: Integration.MethodID.make("codex-login"),
+          type: "oauth",
+          label: "Codex sign-in on this computer",
         },
       ])
     }),
