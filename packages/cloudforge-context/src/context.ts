@@ -110,7 +110,9 @@ export function open(options: Options) {
       const hubs = [...degree].toSorted((a, b) => b[1] - a[1]).slice(0, 5)
       const diagnostics = current.nodes.filter((node) => node.kind === "diagnostic")
       return [
-        `# ${current.name}${current.revision ? ` (revision ${current.revision.slice(0, 12)})` : ""}`,
+        `# ${current.name}`,
+        // In full: a proposal must name the whole revision, and a shortened one is refused.
+        current.revision ? `Source revision (baseSourceRevision for a proposal): ${current.revision}` : "",
         `Source: ${current.source === "engine" ? "CloudForge engine graph" : "file scan (engine not connected; edges are syntactic)"}.`,
         current.limited
           ? `Shared blocks: ${count("resource")} resources, ${count("data")} data, ${count("module")} modules.`
