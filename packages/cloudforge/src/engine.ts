@@ -31,6 +31,13 @@ export const blockedShell = [
 ]
 
 /**
+ * Tools the agents never see. Without `execute` (Code Mode) the engine offers every tool by its own name. With it,
+ * CloudForge's tools can only be reached by writing a script, which smaller models get wrong, and AI Studio cannot show
+ * what an agent does or proposes. The others manage OpenCode itself: its sessions, machines, automations and artifacts.
+ */
+const hiddenTools = ["execute", "opencode_*", "machine_*", "automation_*", "cd"]
+
+/**
  * The engine config CloudForge always applies. It turns off OpenCode's cloud features (sharing, updates, pairing and
  * remote access, the OpenCode-hosted free models and web search) and blocks Terraform commands that change real
  * infrastructure. Deploying stays in CloudForge's Deployment Center, behind its own confirmation.
@@ -52,9 +59,12 @@ export function config(extras: Extras = {}) {
       { action: "websearch.use" as const, resource: "opencode", effect: "deny" as const },
     ],
     permissions: [
+      ...hiddenTools.map((action) => ({ action, resource: "*", effect: "deny" })),
       { action: "read", resource: "*.tfstate", effect: "deny" },
       { action: "read", resource: "*.tfstate.*", effect: "deny" },
       { action: "read", resource: "*.tfstate.backup", effect: "deny" },
+      // The policy above refuses every call. This keeps the tools out of the request too, so no model tries them.
+      ...(extras.noTools ? [{ action: "*", resource: "*", effect: "deny" }] : []),
     ],
     ...(extras.plugin ? { plugins: [{ package: extras.plugin.dir, options: extras.plugin.options ?? {} }] } : {}),
     ...(extras.mcp
@@ -122,6 +132,8 @@ export function environment(input: EnvironmentInput): NodeJS.ProcessEnv {
     OPENCODE_DISABLE_FREE_MODELS: "1",
     // A user's own Claude Code setup must not change what the CloudForge agent may do.
     OPENCODE_DISABLE_CLAUDE_CODE: "1",
+    // A user's own ~/.agents/skills setup must not bloat or change CloudForge AI Studio prompts.
+    OPENCODE_DISABLE_AGENTS_SKILLS: "1",
     // Project opencode.json files could loosen CloudForge's rules, so only CloudForge's config applies.
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
   }
