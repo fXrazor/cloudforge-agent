@@ -1,5 +1,7 @@
 export * as Studio from "./studio.js"
 
+import { existsSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { OpenCode } from "@opencode/client"
 import type { Engine } from "./engine.js"
@@ -53,10 +55,25 @@ export const accounts = {
   chatgpt: {
     integrationID: "openai",
     methodID: "chatgpt-token-sharing",
+    localMethodID: "codex-login",
     providerID: "openai",
     name: "ChatGPT (Codex)",
   },
 } as const
+
+/** The subscriptions whose own command line has been used on this computer. Only looks whether the files are there. */
+export function localLogins(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): AccountID[] {
+  const claude = env.CLAUDE_CONFIG_DIR || path.join(home, ".claude")
+  const signs: Record<AccountID, string[]> = {
+    claude: [
+      path.join(claude, ".credentials.json"),
+      path.join(claude, "settings.json"),
+      path.join(env.CLAUDE_CONFIG_DIR || home, ".claude.json"),
+    ],
+    chatgpt: [path.join(env.CODEX_HOME || path.join(home, ".codex"), "auth.json")],
+  }
+  return (Object.keys(signs) as AccountID[]).filter((id) => signs[id].some((file) => existsSync(file)))
+}
 
 /** What the Studio panel draws. Every event names its session. */
 export type Event =
@@ -130,6 +147,18 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     return session
   }
 
+  /** The engine loads its providers in the background, so a sign-in method can be missing for the first seconds. */
+  async function offered(id: AccountID) {
+    const method = id === "claude" ? accounts.claude.methodID : accounts.chatgpt.localMethodID
+    for (const deadline = Date.now() + 15_000; Date.now() < deadline; ) {
+      const list = await client.integration.list({ location })
+      const info = list.data.find((item) => String(item.id) === accounts[id].integrationID)
+      if (info?.methods.some((item) => "id" in item && String(item.id) === method)) return true
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    return false
+  }
+
   return {
     async history(search?: string) {
       const page = await client.session.list({ directory, search, limit: 100, order: "desc" })
@@ -199,7 +228,8 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         const connections = (info?.connections ?? []).filter((connection) =>
           id === "chatgpt" ? connection.type === "credential" && connection.method === "oauth" : true,
         )
-        const status = connections.map((connection) => connection.status).find((item) => item !== undefined)
+        // The first connection is the one in use; a problem of an older one does not matter.
+        const status = connections[0]?.status
         return {
           id,
           providerID: spec.providerID,
@@ -208,6 +238,45 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
           problem: status ? { message: status.message, url: status.url } : undefined,
         }
       })
+    },
+
+    /**
+     * Connects the subscriptions this computer is already signed in to, without asking: Claude Code and Codex. Returns
+     * what it tried to connect; `accounts` then says whether it works. An account that is connected is left alone.
+     */
+    async connectLocal(login = localLogins()): Promise<AccountID[]> {
+      const missing = (await this.accounts()).filter((account) => !account.connected && login.includes(account.id))
+      const tried = await Promise.all(
+        missing.map(async (account) => {
+          if (!(await offered(account.id))) return []
+          if (account.id === "claude")
+            return this.connectClaude().then(
+              () => [account.id],
+              () => [],
+            )
+          return this.connectCodex().then(
+            (connected) => (connected ? [account.id] : []),
+            () => [],
+          )
+        }),
+      )
+      return tried.flat()
+    },
+
+    /** Uses the ChatGPT sign-in of Codex on this computer. The engine reads Codex's file and never changes it. */
+    async connectCodex(): Promise<boolean> {
+      const attempt = await client.integration.oauth.connect({
+        location,
+        integrationID: accounts.chatgpt.integrationID,
+        methodID: accounts.chatgpt.localMethodID,
+      })
+      const deadline = Date.now() + 5000
+      while (Date.now() < deadline) {
+        const { status } = await this.signInStatus(String(attempt.data.attemptID))
+        if (status !== "pending") return status === "complete"
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      return false
     },
 
     /** Uses the Claude Code login on this computer (`claude auth login`); no key is stored by CloudForge. */

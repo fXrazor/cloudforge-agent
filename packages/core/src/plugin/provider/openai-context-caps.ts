@@ -9,7 +9,7 @@ import { storedCredential } from "./credential-settings.js"
 import { ProviderRefresh } from "./refresh.js"
 
 const integrationID = Integration.ID.make("openai")
-const methodIDs = new Set(["chatgpt-browser", "chatgpt-headless", "chatgpt-token-sharing"])
+const methodIDs = new Set(["chatgpt-browser", "chatgpt-headless", "codex-login", "chatgpt-token-sharing"])
 
 // The backend accepts each model's full input window, but larger requests use more of the ChatGPT plan. OpenAI's
 // default windows for ChatGPT plans are 272k, and 500k from gpt-6.1 on; later models are assumed to keep 500k. Astra

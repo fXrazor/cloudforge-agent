@@ -100,7 +100,7 @@ const oauth = (methodID: string) =>
   })
 
 describe("OpenAIContextCapsPlugin", () => {
-  for (const methodID of ["chatgpt-browser", "chatgpt-headless", "chatgpt-token-sharing"])
+  for (const methodID of ["chatgpt-browser", "chatgpt-headless", "codex-login", "chatgpt-token-sharing"])
     it.effect(`caps OpenAI models under ${methodID}`, () =>
       Effect.gen(function* () {
         yield* setup(oauth(methodID))
