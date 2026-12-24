@@ -5,7 +5,7 @@ CloudForge's OpenCode plugin, loaded by `@cloudforge/agent-engine` through the `
 - Registers the context graph tools from `@cloudforge/context` (`cloudforge_brief`, `cloudforge_search`,
   `cloudforge_node`, `cloudforge_neighbors`, `cloudforge_path`, `cloudforge_skill`, `cloudforge_superpower` and others), with one "already sent" set per
   session.
-- Adds the Architect and Teach agents and the Reviewer subagent. They cannot edit files. OpenCode's own agents keep
+- Adds the Architect, Troubleshooter and Teach agents and the Reviewer and Builder subagents. They cannot edit files. OpenCode's own agents keep
   their behaviour and get the same grounding rules: facts come from the graph, say when something is not there,
   Terraform changes go through CloudForge proposals.
 - Denies every direct edit of `.tf`, `.tfvars`, `.tfstate` and `.tf.json` files, for every agent, through the
@@ -14,6 +14,26 @@ CloudForge's OpenCode plugin, loaded by `@cloudforge/agent-engine` through the `
   (`cloudforge-mcp-workflow`, `-learning-lab`, `-diagram-authoring`, `-visual-layout` and the four `-topology-*`) are
   generated from `service/src/skills.rs` in cloudforge-backend; keep the two in step. The others are written here.
 - Routes work of more than one step with `cloudforge_superpower` (see below).
+
+## Whole projects
+
+`cloudforge_project` (`project.ts`) builds a project of several layers in about the time of its largest part. The
+Architect only plans: the parts, and the address of every block in each. One Builder per part then writes at the same
+time, in a session of its own with a short prompt and one tool. The service keeps each part (`cloudforge_build` with
+`part`), and the Architect joins them with one `cloudforge_build` call with `finish`, which makes a single change for the
+user to apply. The hooks in `project.ts` put in the title and the part, so a Builder can neither overwrite the work of
+another nor finish the design. Stopping the chat stops the Builders.
+
+The option `helperModel` (`{ providerID, id }`) lets the Builders use a faster or cheaper model than the chat.
+
+## Agents of your own
+
+Every Markdown file in the folders of `agentDirs` becomes an agent, in the format of OpenCode's agent files: `name`,
+`description`, `tools` and `permission` in the front matter, the instructions below it (`own-agents.ts`). It gets
+CloudForge's grounding rules too. A file can switch tools off and never on, its `model` is not used (the person picks
+one in CloudForge), and an id that is taken gets `my-` in front. `README.md` and names that start with `_` are skipped.
+
+To add an agent for everyone, add it to `agents` in `index.ts`.
 
 ## CloudForge Superpower
 
@@ -32,4 +52,4 @@ step at a time with only the skill sections of that step.
   and contracts and cannot replace CloudForge's own. `{provider}` in a skill name becomes the topology skill of the
   task's cloud. `bun test` in `packages/cloudforge-context` checks that every skill, section and tool exists.
 
-Options (`ctx.options`): `root`, `engineFile`, `skillDirs`, `cache`, `commentsFile` (canvas comments shared with CloudForge Studio). See `index.ts`.
+Options (`ctx.options`): `root`, `engineFile`, `skillDirs`, `cache`, `commentsFile` (canvas comments shared with CloudForge Studio), `agentDirs`, `helperModel`. See `index.ts`.

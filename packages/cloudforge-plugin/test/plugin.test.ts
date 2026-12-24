@@ -14,6 +14,8 @@ import { testEffect } from "../../core/test/lib/effect"
 import { PluginTestLayer } from "../../core/test/plugin/fixture"
 import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
 import CloudForge, { guard, scoped } from "../index"
+import { load as ownAgents, parse } from "../own-agents"
+import { problem, read, task, type ProjectInput } from "../project"
 
 const it = testEffect(PluginTestLayer)
 const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
@@ -129,6 +131,80 @@ describe("guard", () => {
       const read = evaluation("read", ["/work/main.tf"])
       guard(read)
       expect(read.effect).toBe("allow")
+    }),
+  )
+})
+
+describe("projects and own agents", () => {
+  it.live("adds the agents a person wrote, without giving them more rights", () =>
+    Effect.gen(function* () {
+      const folder = mkdtempSync(path.join(tmpdir(), "cf-plugin-own-"))
+      const write = (name: string, text: string) => writeFileSync(path.join(folder, name), text)
+      write(
+        "Cost Helper.md",
+        "---\ndescription: Finds what costs most.\nmode: subagent\nmodel: other/model\ntools:\n  webfetch: false\npermission:\n  bash: allow\n  edit: allow\n---\nLook at sizes first.",
+      )
+      write("architect.md", "I am another architect.")
+      write("broken.md", "---\ndescription: [\n---\nText")
+      write("README.md", "How this folder works.")
+      expect(ownAgents([folder, path.join(folder, "missing")]).map((agent) => agent.id)).toEqual([
+        "cost-helper",
+        "architect",
+      ])
+      yield* load({ agentDirs: [folder] })
+      const all = yield* (yield* Agent.Service).list()
+      const agent = (id: string) => all.find((item) => String(item.id) === id)!
+      const cost = agent("cost-helper")
+      expect([String(cost.name), cost.mode, cost.description]).toEqual(["Cost helper", "all", "Finds what costs most."])
+      expect(String(cost.instructions)).toEndWith("Look at sizes first.")
+      expect(String(cost.instructions)).toContain("CloudForge architecture")
+      const denied = cost.permissions.filter((rule) => rule.effect === "deny").map((rule) => rule.action)
+      expect(denied).toContain("shell")
+      expect(denied).toContain("edit")
+      expect(denied).toContain("webfetch")
+      expect(cost.permissions.some((rule) => rule.effect === "allow" && rule.action === "shell")).toBe(false)
+      // CloudForge's own agent keeps its place.
+      expect(String(agent("architect").name)).toBe("Architect")
+      expect(String(agent("my-architect").instructions)).toEndWith("I am another architect.")
+    }),
+  )
+
+  it.live("reads OpenCode's agent files", () =>
+    Effect.sync(() => {
+      expect(parse("a.md", "---\ndisable: true\n---\nText")).toBeUndefined()
+      expect(parse("a.md", "---\ndescription: Only a head\n---\n")).toBeUndefined()
+      expect(
+        parse("b.md", "---\r\nname: Bee\r\npermissions:\r\n  - { action: grep, effect: deny }\r\n---\r\nText"),
+      ).toMatchObject({ id: "b", name: "Bee", instructions: "Text", denied: ["grep"] })
+    }),
+  )
+
+  it.live("plans a project so that no block is written twice", () =>
+    Effect.sync(() => {
+      const input: ProjectInput = {
+        title: "Shop",
+        shared: "Azure, uksouth",
+        parts: [
+          { name: "network", task: "Network", blocks: ["azurerm_subnet.app"] },
+          { name: "data", task: "Database", blocks: ["azurerm_mssql_server.main"], use: "design:sql" },
+        ],
+      }
+      expect(problem(input)).toBeUndefined()
+      expect(problem({ ...input, parts: [input.parts[0], { ...input.parts[1], name: "Network" }] })).toContain(
+        "same name",
+      )
+      expect(
+        problem({ ...input, parts: [input.parts[0], { ...input.parts[1], blocks: ["azurerm_subnet.app"] }] }),
+      ).toContain('azurerm_subnet.app is in the parts "network" and "data"')
+      const text = task(input, input.parts[1])
+      expect(text).toContain("Your part: data")
+      expect(text).toContain("- network: azurerm_subnet.app")
+      expect(text).toContain("design:sql")
+      expect(read([{ type: "text", text: '{"kept":true,"blocks":["a.b"],"problems":[]}' }])).toMatchObject({
+        kept: true,
+        blocks: ["a.b"],
+      })
+      expect(read("not json")).toEqual({ kept: false })
     }),
   )
 })

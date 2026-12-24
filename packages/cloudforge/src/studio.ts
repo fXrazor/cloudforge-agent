@@ -85,6 +85,8 @@ export type Event =
   | {
       readonly type: "tool"
       readonly sessionID: string
+      /** The Builder's session, when a part of a project is being written for this chat. */
+      readonly askedBy?: string
       readonly id: string
       readonly name?: string
       readonly status: "started" | "running" | "done" | "failed"
@@ -95,6 +97,7 @@ export type Event =
   | {
       readonly type: "toolInput"
       readonly sessionID: string
+      readonly askedBy?: string
       readonly id: string
       readonly name: string
       readonly delta: string
@@ -399,7 +402,7 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
 
 export type Connection = ReturnType<typeof connect>
 
-const order = ["architect", "build", "plan", "teach"]
+const order = ["architect", "troubleshooter", "build", "plan", "teach"]
 
 function rank(id: string) {
   const index = order.indexOf(id)
@@ -507,9 +510,13 @@ function question(field: Field): Question {
   }
 }
 
-/** A helper agent (the Reviewer) works in a session of its own. What it asks belongs in the chat that started it. */
+/**
+ * A helper agent (the Reviewer, a Builder) works in a session of its own. What it asks belongs in the chat that started
+ * it, and so does the part of a design it writes, which the canvas draws while it is written.
+ */
 export function raise(event: Event, parents: ReadonlyMap<string, string>): Event {
-  if (event.type !== "permission" && event.type !== "question" && event.type !== "answered") return event
+  const written = (event.type === "tool" || event.type === "toolInput") && event.name?.endsWith("cloudforge_build")
+  if (!written && event.type !== "permission" && event.type !== "question" && event.type !== "answered") return event
   const root = (id: string): string => {
     const parent = parents.get(id)
     return parent ? root(parent) : id

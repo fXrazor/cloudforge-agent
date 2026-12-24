@@ -3,6 +3,8 @@ import path from "node:path"
 import { Context, Tools } from "@cloudforge/context"
 import { Plugin } from "@opencode/plugin"
 import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
+import { load } from "./own-agents"
+import { builder, instructions as builderInstructions, register, type HelperModel } from "./project"
 
 export interface Options {
   /** Terraform root. Defaults to the folder the engine was started in. */
@@ -20,6 +22,10 @@ export interface Options {
    * agent command for every open architecture, so the files are looked up by the folder the agent starts in.
    */
   readonly scopesFile?: string
+  /** Folders with agents the person added, one Markdown file each. */
+  readonly agentDirs?: readonly string[]
+  /** The model for the agents that write the parts of a project. Without it they use the model of the chat. */
+  readonly helperModel?: HelperModel
 }
 
 /** The files of the architecture an agent started in, from `scopesFile`. A folder that is not listed gets none. */
@@ -38,7 +44,8 @@ export function scoped(options: Options, directory: string): Options {
 const grounding = `You are working on a CloudForge architecture (Terraform shown as a live diagram in CloudForge Studio).
 - Facts about the architecture come only from the cloudforge_* tools, which read CloudForge's engine graph. A message often comes with the part of the graph it is about: use that first, and call cloudforge_brief only when it is not enough.
 - Change the design only when the user asks for a change. A question, an idea, a greeting or a problem report gets an answer in words: no cloudforge_build, no proposal and no edits. If a change would help, say which one and offer to make it.
-- When the user asks you to build, add or change something, do it straight away with one cloudforge_build call. When a message lists a piece of CloudForge's library that fits, name its reference in "use" and write only what differs; it is faster and already checked. For another need, cloudforge_recall searches the library. Write every other block yourself in "hcl", all in the same call. Choose sensible defaults yourself and name them afterwards in a sentence. Do not look things up first that you already know, do not list the parts for approval, and ask a question only when the request cannot be built without the answer. The user watches it appear on the canvas and decides with Apply. If the answer lists problems, correct them and send all blocks again.
+- When the user asks you to build, add or change something, do it straight away with one cloudforge_build call. When a message lists a piece of CloudForge's library that fits, name its reference in "use" and write only what differs; it is faster and already checked. For another need, cloudforge_recall searches the library. Write every other block yourself in "hcl", all in the same call. Choose sensible defaults yourself and name them afterwards in a sentence. Do not look things up first that you already know, do not list the parts for approval, and ask a question only when the request cannot be built without the answer. The user watches it appear on the canvas and decides with Apply. If the answer lists problems, CloudForge kept your blocks: send only the corrected ones, with finish = true.
+- When the user asks for a whole project (a complete application, platform or landing zone, more than about 15 resources), decide the design and call cloudforge_project if it is available: it writes the parts at the same time. Cover what such a project needs to run and be looked after, as far as it applies: network, identity, secrets, data, compute, monitoring, backup, variables with sensible defaults, and outputs. Do not ask for approval of the plan first. Then call cloudforge_build once with finish = true, and close with what it has, the values the user has to fill in, and the next step: Apply, then Validate and Plan in CloudForge.
 - Pull only what the task needs: cloudforge_search to find blocks, cloudforge_node for one block, cloudforge_neighbors and cloudforge_impact before changing anything, cloudforge_path to explain a connection, cloudforge_skill for guidance, cloudforge_review for rule-based findings. Do not read whole .tf files when a node answers the question.
 - When a task takes more than one step (an exam question, a design the user wants to plan together, a review, a lab, an error to fix, documentation, work shared with other agents), start with cloudforge_superpower and the user's own words. It gives one step at a time with the guidance for it; report each step back to it. A question you can answer directly needs no workflow.
 - For "improve", "review" or "what is wrong", run cloudforge_review first. Its findings are facts; your own ideas are suggestions and must be labelled as such.
@@ -69,6 +76,18 @@ Labs: architectures added from a CloudForge template name it in a comment above 
 Quizzes: when the user wants to be quizzed or tested, open one with cloudforge_quiz (5 questions unless they say otherwise). Write new questions each time, at the level of a certification exam; do not copy the questions of a template. Afterwards explain what they missed, one idea at a time.
 Just do it: when the user says they only want the work done, stop teaching, answer directly and point them to the Architect for changes.
 Challenges: when the user asks for one, pick a real finding from cloudforge_review (or a real dependency from cloudforge_impact) without revealing it, describe the symptom, and ask the user to find the block and say how to fix it. Give a hint after a wrong answer, and the answer after two. Check answers against the tools, never from memory. Keep a running score in the conversation.`,
+    edit: "deny",
+  },
+  troubleshooter: {
+    name: "Troubleshooter",
+    mode: "primary",
+    description: "Finds the cause of a Terraform or cloud error and sends the smallest change that fixes it.",
+    focus: `You are the Troubleshooter. The user has an error from init, validate, plan, a deployment or the cloud itself.
+- Start from the exact error text: which block, which setting, which service said it. Read that block and what it depends on before you name a cause.
+- Separate what you know from what you suspect. Name the most likely cause first and say what shows it. If two causes are possible, say how to tell them apart with one check the user can make.
+- Look up limits, versions and service behaviour with cloudforge_search_docs when the cause depends on them, and give the page.
+- When the fix is in the design, send it straight away with cloudforge_build, only the blocks that change. When it is outside (a permission, a quota, a provider that is not registered, a name that is taken), say who has to do what, and where.
+- Never suggest deleting state, forcing an unlock, or destroying resources as a first step. Say what could be lost before any step that replaces a resource.`,
     edit: "deny",
   },
   reviewer: {
@@ -144,7 +163,21 @@ export default Plugin.define({
       ),
     )
 
+    await register(ctx, options.helperModel)
+
     await ctx.agent.transform((editor) => {
+      editor.update(builder, (item) => {
+        item.name = "Builder" as typeof item.name
+        item.mode = "subagent"
+        item.description = "Writes one part of a project. Started by cloudforge_project."
+        item.system = builderInstructions
+        // The tool starts it. In a list of helpers it would be started without a part.
+        item.hidden = true
+        item.permissions.push({ action: "*", resource: "*", effect: "deny" })
+        ;["cloudforge_build", "cloudforge_search_docs"].forEach((tool) =>
+          item.permissions.push({ action: `*${tool}`, resource: "*", effect: "allow" }),
+        )
+      })
       Object.entries(agents).forEach(([id, agent]) =>
         editor.update(id, (item) => {
           item.name = agent.name as typeof item.name
@@ -155,6 +188,23 @@ export default Plugin.define({
           if (!options.scopesFile && agent.mode === "primary")
             notInChat.forEach((action) => item.permissions.push({ action, resource: "*", effect: "deny" }))
           item.permissions.push({ action: "edit", resource: "*", effect: agent.edit })
+        }),
+      )
+      load(options.agentDirs ?? []).forEach((own) =>
+        // An agent of the person never takes the place of one that is there.
+        editor.update(editor.get(own.id) ? `my-${own.id}` : own.id, (item) => {
+          item.name = own.name as typeof item.name
+          item.description = own.description
+          item.mode = "all"
+          item.instructions = `${grounding}\n\n${own.instructions}`
+          if (options.scopesFile)
+            item.permissions.push(
+              { action: "shell", resource: "*", effect: "ask" },
+              { action: "edit", resource: "*", effect: "ask" },
+            )
+          else
+            [...notInChat, "edit"].forEach((action) => item.permissions.push({ action, resource: "*", effect: "deny" }))
+          own.denied.forEach((action) => item.permissions.push({ action, resource: "*", effect: "deny" }))
         }),
       )
       // OpenCode's own agents keep their behaviour and gain the same grounding.
