@@ -17,6 +17,15 @@ describe("config", () => {
     expect(config.policies).toContainEqual({ action: "provider.use", resource: "opencode", effect: "deny" })
   })
 
+  test("offers every tool by its own name, without OpenCode's scripting and session tools", () => {
+    const denied = Engine.config()
+      .permissions.filter((rule) => rule.resource === "*" && rule.effect === "deny")
+      .map((rule) => rule.action)
+    expect(denied).toContain("execute")
+    expect(denied).toContain("opencode_*")
+    expect(denied.some((action) => action.startsWith("cloudforge") || action === "*")).toBe(false)
+  })
+
   test("blocks Terraform commands that change real infrastructure", () => {
     const denied = Engine.config()
       .policies.filter((policy) => policy.action === "tool.use" && policy.effect === "deny")
@@ -28,7 +37,9 @@ describe("config", () => {
 })
 
 test("unscoped conversations have no tools", () => {
-  const rules = Engine.config({ noTools: true }).policies.map(policy => ConfigPolicy.Info.make(policy))
+  const config = Engine.config({ noTools: true })
+  expect(config.permissions.at(-1)).toEqual({ action: "*", resource: "*", effect: "deny" })
+  const rules = config.policies.map((policy) => ConfigPolicy.Info.make(policy))
   for (const action of ["shell", "read", "edit", "cloudforge_node"]) {
     expect(ManagedPolicy.toolPolicy(rules, { action, resources: ["example"] })?.effect).toBe("deny")
   }
