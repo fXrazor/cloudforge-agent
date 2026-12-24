@@ -289,6 +289,7 @@ describe("ChatGPTPlugin", () => {
       ).toEqual([
         Integration.MethodID.make("chatgpt-browser"),
         Integration.MethodID.make("chatgpt-headless"),
+        Integration.MethodID.make("codex-login"),
         Integration.MethodID.make("chatgpt-token-sharing"),
       ])
     }),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { Engine } from "../src/engine"
@@ -261,6 +261,73 @@ describe("Studio", () => {
       expect(list.find((account) => account.id === "claude")).toMatchObject({ providerID: "claude-agent" })
     },
     { timeout: 90_000 },
+  )
+
+  test("sees which command lines were used on this computer", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "cloudforge-home-"))
+    expect(Studio.localLogins({}, home)).toEqual([])
+    await writeFile(path.join(home, ".claude.json"), "{}")
+    await writeFile(path.join(home, "auth.json"), "{}")
+    expect(Studio.localLogins({ CODEX_HOME: home }, home)).toEqual(["claude", "chatgpt"])
+    await rm(home, { recursive: true, force: true })
+  })
+
+  // The point of the whole path: someone who uses Codex already has models in CloudForge without signing in again.
+  test(
+    "uses the Codex sign-in on this computer and leaves its file alone",
+    async () => {
+      const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-codex-"))
+      const file = path.join(dataRoot, "auth.json")
+      const signedIn = (exp: number) => {
+        const access = `h.${Buffer.from(JSON.stringify({ exp })).toString("base64url")}.s`
+        return JSON.stringify({
+          tokens: { id_token: "i", access_token: access, refresh_token: "keep", account_id: "acc" },
+        })
+      }
+      const text = signedIn(Math.floor(Date.now() / 1000) + 3600)
+      await writeFile(file, text)
+      const start = () =>
+        Engine.start({ dataRoot, cwd: root, ...sourceEngine({ CODEX_HOME: dataRoot, OPENAI_API_KEY: "" }) })
+      const until = async <T>(read: () => Promise<T>, good: (value: T) => boolean) => {
+        const deadline = Date.now() + 40_000
+        while (true) {
+          const value = await read().catch(() => undefined)
+          if (value !== undefined && (good(value) || Date.now() > deadline)) return value
+          if (Date.now() > deadline) throw new Error("The engine did not answer")
+          await Bun.sleep(200)
+        }
+      }
+      const engine = await start()
+      const studio = Studio.connect(engine, root)
+      await until(
+        () => studio.accounts(),
+        (list) => list.length === 2,
+      )
+      expect(await studio.connectLocal(["chatgpt"])).toEqual(["chatgpt"])
+      const chatgpt = (await studio.accounts()).find((account) => account.id === "chatgpt")
+      expect(chatgpt).toMatchObject({ connected: true, problem: undefined })
+      const { models } = await until(
+        () => studio.models(),
+        (list) => list.models.some((m) => m.providerID === "openai"),
+      )
+      expect(models.filter((model) => model.providerID === "openai").length).toBeGreaterThan(0)
+      // Connected now, so nothing is tried again.
+      expect(await studio.connectLocal(["chatgpt"])).toEqual([])
+      await engine.stop()
+      expect(await readFile(file, "utf8")).toBe(text)
+
+      await writeFile(file, signedIn(1))
+      const later = await start()
+      const again = Studio.connect(later, root)
+      const list = await until(
+        () => again.accounts(),
+        (all) => all.some((account) => account.problem),
+      )
+      expect(list.find((account) => account.id === "chatgpt")?.problem?.message).toContain("Open Codex once")
+      await later.stop()
+      await rm(dataRoot, { recursive: true, force: true, maxRetries: 3 })
+    },
+    { timeout: 120_000 },
   )
 })
 
