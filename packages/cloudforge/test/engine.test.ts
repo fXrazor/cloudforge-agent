@@ -73,6 +73,7 @@ describe("environment", () => {
     expect(env.HOME).toBe("/home/x")
     expect(env.OPENCODE_PASSWORD).toBe("pw")
     expect(env.OPENCODE_DISABLE_PROJECT_CONFIG).toBe("1")
+    expect(env.OPENCODE_DISABLE_AGENTS_SKILLS).toBe("1")
     expect(JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? "{}")).toEqual(Engine.config())
   })
 })

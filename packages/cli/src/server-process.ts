@@ -130,6 +130,8 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
               truthy(process.env.OPENCODE_DISABLE_CLAUDE_CODE) ||
               truthy(process.env.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS)
             ),
+            // Config reads .agents only for skills; skip them when isolated (for example embedded CloudForge).
+            agents: !truthy(process.env.OPENCODE_DISABLE_AGENTS_SKILLS),
             file: process.env.OPENCODE_CONFIG,
             content: process.env.OPENCODE_CONFIG_CONTENT,
           },

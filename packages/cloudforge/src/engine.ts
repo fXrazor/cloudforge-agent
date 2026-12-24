@@ -132,6 +132,8 @@ export function environment(input: EnvironmentInput): NodeJS.ProcessEnv {
     OPENCODE_DISABLE_FREE_MODELS: "1",
     // A user's own Claude Code setup must not change what the CloudForge agent may do.
     OPENCODE_DISABLE_CLAUDE_CODE: "1",
+    // A user's own ~/.agents/skills setup must not bloat or change CloudForge AI Studio prompts.
+    OPENCODE_DISABLE_AGENTS_SKILLS: "1",
     // Project opencode.json files could loosen CloudForge's rules, so only CloudForge's config applies.
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
   }
