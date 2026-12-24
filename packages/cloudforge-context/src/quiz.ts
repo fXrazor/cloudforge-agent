@@ -15,14 +15,14 @@ export interface Question {
   readonly topic?: string
 }
 
-export const limits = { questions: 15, options: 5, text: 600 } as const
+export const limits = { questions: 15, options: 5, text: 600, question: 1_500 } as const
 
 /** `x.comments.json` or `x.json` next to the comments, so every harness that can comment can also set a quiz. */
 export const fileFor = (commentsFile: string) =>
   path.join(path.dirname(commentsFile), `${path.basename(commentsFile, ".json")}.quiz.json`)
 
-const text = (value: unknown) =>
-  typeof value === "string" && value.trim() !== "" && value.length <= limits.text ? value.trim() : undefined
+const text = (value: unknown, limit: number = limits.text) =>
+  typeof value === "string" && value.trim() !== "" && value.length <= limit ? value.trim() : undefined
 
 /** The questions, or what is wrong with them in words the agent can act on. */
 export function check(value: unknown): { questions: Question[] } | { error: string } {
@@ -32,10 +32,10 @@ export function check(value: unknown): { questions: Question[] } | { error: stri
   for (const [index, item] of value.entries()) {
     const raw = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>
     const at = `Question ${index + 1}`
-    const question = text(raw.question)
-    const why = text(raw.why)
-    const options = Array.isArray(raw.options) ? raw.options.map(text) : []
-    if (!question || !why) return { error: `${at} needs question and why, each under ${limits.text} characters.` }
+    const question = text(raw.question, limits.question)
+    const why = text(raw.why, limits.question)
+    const options = Array.isArray(raw.options) ? raw.options.map((option) => text(option)) : []
+    if (!question || !why) return { error: `${at} needs question and why, each under ${limits.question} characters.` }
     if (options.length < 2 || options.length > limits.options || options.some((option) => !option))
       return { error: `${at} needs 2 to ${limits.options} options, each a short text.` }
     if (new Set(options.map((option) => option!.toLowerCase())).size !== options.length)
