@@ -78,6 +78,11 @@ describe("Graph", () => {
 describe("Context", () => {
   test("answers within budget and stops resending a body already sent", () => {
     const context = Context.open(options)
+    // The whole revision, because a proposal that names a shortened one is refused.
+    const revision = "20b7e15472c9b7326b2b34173a413a97f40022b4b995dd305d324f38a340cbf4"
+    const live = Context.open({ ...options, engine: { ...engine(), sourceRevision: revision } })
+    expect(live.brief()).toContain(`baseSourceRevision for a proposal): ${revision}`)
+    expect(context.brief()).not.toContain("baseSourceRevision")
     expect(context.brief()).toContain("7 resources")
     expect(context.search({ query: "storage account" }).split("\n")[0]).toContain("azurerm_storage_account.logs")
     expect(context.search({ query: "subnet", budget: 200 }).length).toBeLessThanOrEqual(200 * 4 + 120)
