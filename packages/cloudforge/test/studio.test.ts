@@ -301,6 +301,9 @@ describe("Studio", () => {
 
       // Stopping the chat stops its Builders too.
       model.hold()
+      // The Builders leave nothing behind, and nothing about them is added to the chat.
+      expect((await studio.history()).map((item) => item.id)).toEqual([session.id])
+      expect(model.seen().includes("<background-result kind")).toBe(false)
       const second = await studio.create({ agent: "architect", model: tiny })
       const from = events.length
       const later = (type: Studio.Event["type"]) =>
@@ -459,6 +462,7 @@ function projectModel() {
       blocks: ["azurerm_network_interface.web", "azurerm_linux_virtual_machine.web"],
     },
   ]
+  const bodies: string[] = []
   const offered: { architect: string[]; builder: string[] } = { architect: [], builder: [] }
   let building = 0
   let holding = false
@@ -469,6 +473,7 @@ function projectModel() {
     hostname: "127.0.0.1",
     async fetch(request) {
       const body = await request.text()
+      bodies.push(body)
       const { messages, tools = [] } = JSON.parse(body) as {
         messages: { role: string }[]
         tools?: { function: { name: string } }[]
@@ -530,6 +535,7 @@ function projectModel() {
       holding = true
     },
     offered: () => offered,
+    seen: () => bodies.join("\n"),
     stop: () => server.stop(true),
   }
 }

@@ -166,7 +166,7 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     async history(search?: string) {
       const page = await client.session.list({ directory, search, limit: 100, order: "desc" })
       return page.data
-        .filter((s) => local(s.location.directory) && !s.parentID)
+        .filter((s) => local(s.location.directory) && !s.parentID && !chatOf(s))
         .map((s) => ({
           id: String(s.id),
           title: s.title ?? "Untitled chat",
@@ -377,8 +377,10 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       const parents = new Map<string, string>()
       try {
         for await (const event of client.event.subscribe({ signal })) {
-          if (event.type === "session.created" && event.data.parentID)
-            parents.set(String(event.data.sessionID), String(event.data.parentID))
+          if (event.type === "session.created") {
+            const parent = event.data.parentID ?? chatOf(event.data)
+            if (parent) parents.set(String(event.data.sessionID), String(parent))
+          }
           if (event.type === "form.created" && !answerable(event.data.form)) {
             // Nobody would ever see it, and the agent would wait for good.
             const form = event.data.form
@@ -407,6 +409,12 @@ const order = ["architect", "troubleshooter", "build", "plan", "teach"]
 function rank(id: string) {
   const index = order.indexOf(id)
   return index === -1 ? order.length : index
+}
+
+/** The chat a Builder writes a part of a project for (`forChat` in the plugin). Its session is not a child of the chat. */
+function chatOf(session: { readonly metadata?: Readonly<Record<string, unknown>> }) {
+  const chat = session.metadata?.cloudforgeChat
+  return typeof chat === "string" ? chat : undefined
 }
 
 type Raw = { readonly type: string; readonly data?: unknown }
