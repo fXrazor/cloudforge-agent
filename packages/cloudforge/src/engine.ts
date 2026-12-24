@@ -86,7 +86,7 @@ export interface Extras {
   readonly plugin?: PluginInput
   /**
    * Local MCP servers, such as CloudForge's own service with a scoped grant
-   * (`{ cloudforge: { command: [service, "--mcp", "--grant", id] } }`), which gives agents `submit_proposal`.
+   * (`{ cloudforge: { command: [service, "--mcp", "--grant", id] } }`), which gives agents `cloudforge_build`.
    */
   readonly mcp?: Readonly<
     Record<string, { readonly command: readonly string[]; readonly environment?: Record<string, string> }>

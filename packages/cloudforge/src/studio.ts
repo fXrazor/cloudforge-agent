@@ -74,6 +74,14 @@ export type Event =
       readonly input?: unknown
       readonly output?: string
     }
+  /** A piece of a tool's input, while the model writes it. */
+  | {
+      readonly type: "toolInput"
+      readonly sessionID: string
+      readonly id: string
+      readonly name: string
+      readonly delta: string
+    }
   | {
       readonly type: "permission"
       readonly sessionID: string
@@ -351,6 +359,14 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
     names.set(String(data.id), String(data.name))
     return { type: "tool", sessionID, id: String(data.id), name: String(data.name), status: "started" }
   }
+  if (event.type === "session.tool.input.delta")
+    return {
+      type: "toolInput",
+      sessionID,
+      id: String(data.id),
+      name: names.get(String(data.id)) ?? "",
+      delta: String(data.delta),
+    }
   if (event.type === "session.tool.called")
     return {
       type: "tool",

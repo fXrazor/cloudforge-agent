@@ -19,6 +19,7 @@ const service = [
   "cloudforge_list_templates",
   "cloudforge_get_template",
   "cloudforge_search_docs",
+  "cloudforge_build",
   "cloudforge_submit_proposal",
   "cloudforge_live_status",
   "cloudforge_live_claim",
