@@ -71,7 +71,7 @@
       "id": "ability:rename",
       "kind": "ability",
       "label": "Rename",
-      "about": "Changes the name of a resource, or the text of a drawing. The Terraform address of a resource stays the same.",
+      "about": "Changes the name of a resource, or the text of a drawing. A resource has one name: its Terraform name is made from it, and stays as it is once the resource is saved.",
       "words": "change name title text label call it write",
       "input": {
         "on": {
@@ -1590,7 +1590,7 @@
           "type": "text"
         },
         "name": {
-          "about": "Its name",
+          "about": "Its name in the cloud; its Terraform name is made from it",
           "type": "text"
         },
         "in": {
