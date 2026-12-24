@@ -45,6 +45,7 @@
       "tools": [
         "cloudforge_read_architecture_context",
         "cloudforge_explain_resource",
+        "cloudforge_build",
         "cloudforge_submit_proposal",
         "cloudforge_live_status",
         "cloudforge_live_claim",
@@ -305,7 +306,7 @@
           "also": [
             "cloudforge-diagram-authoring"
           ],
-          "result": "one proposal with the complete files, or live edits"
+          "result": "everything in one cloudforge_build call"
         },
         {
           "title": "Check it",
