@@ -85,6 +85,8 @@ export type Event =
   | {
       readonly type: "tool"
       readonly sessionID: string
+      /** The Builder's session, when a part of a project is being written for this chat. */
+      readonly askedBy?: string
       readonly id: string
       readonly name?: string
       readonly status: "started" | "running" | "done" | "failed"
@@ -95,6 +97,7 @@ export type Event =
   | {
       readonly type: "toolInput"
       readonly sessionID: string
+      readonly askedBy?: string
       readonly id: string
       readonly name: string
       readonly delta: string
@@ -163,7 +166,7 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     async history(search?: string) {
       const page = await client.session.list({ directory, search, limit: 100, order: "desc" })
       return page.data
-        .filter((s) => local(s.location.directory) && !s.parentID)
+        .filter((s) => local(s.location.directory) && !s.parentID && !chatOf(s))
         .map((s) => ({
           id: String(s.id),
           title: s.title ?? "Untitled chat",
@@ -374,8 +377,10 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       const parents = new Map<string, string>()
       try {
         for await (const event of client.event.subscribe({ signal })) {
-          if (event.type === "session.created" && event.data.parentID)
-            parents.set(String(event.data.sessionID), String(event.data.parentID))
+          if (event.type === "session.created") {
+            const parent = event.data.parentID ?? chatOf(event.data)
+            if (parent) parents.set(String(event.data.sessionID), String(parent))
+          }
           if (event.type === "form.created" && !answerable(event.data.form)) {
             // Nobody would ever see it, and the agent would wait for good.
             const form = event.data.form
@@ -399,11 +404,17 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
 
 export type Connection = ReturnType<typeof connect>
 
-const order = ["architect", "build", "plan", "teach"]
+const order = ["architect", "troubleshooter", "build", "plan", "teach"]
 
 function rank(id: string) {
   const index = order.indexOf(id)
   return index === -1 ? order.length : index
+}
+
+/** The chat a Builder writes a part of a project for (`forChat` in the plugin). Its session is not a child of the chat. */
+function chatOf(session: { readonly metadata?: Readonly<Record<string, unknown>> }) {
+  const chat = session.metadata?.cloudforgeChat
+  return typeof chat === "string" ? chat : undefined
 }
 
 type Raw = { readonly type: string; readonly data?: unknown }
@@ -507,9 +518,13 @@ function question(field: Field): Question {
   }
 }
 
-/** A helper agent (the Reviewer) works in a session of its own. What it asks belongs in the chat that started it. */
+/**
+ * A helper agent (the Reviewer, a Builder) works in a session of its own. What it asks belongs in the chat that started
+ * it, and so does the part of a design it writes, which the canvas draws while it is written.
+ */
 export function raise(event: Event, parents: ReadonlyMap<string, string>): Event {
-  if (event.type !== "permission" && event.type !== "question" && event.type !== "answered") return event
+  const written = (event.type === "tool" || event.type === "toolInput") && event.name?.endsWith("cloudforge_build")
+  if (!written && event.type !== "permission" && event.type !== "question" && event.type !== "answered") return event
   const root = (id: string): string => {
     const parent = parents.get(id)
     return parent ? root(parent) : id

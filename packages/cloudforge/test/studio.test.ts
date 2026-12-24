@@ -232,7 +232,128 @@ describe("Studio", () => {
     // Its text and its end are its own: they must not end the chat.
     const idle = { type: "idle", sessionID: "helper" } as const
     expect(Studio.raise(idle, parents)).toBe(idle)
+    // The canvas draws the part of a design a Builder writes. Its other tools stay out of the chat.
+    const piece = { type: "toolInput", sessionID: "helper", id: "t", delta: "{" } as const
+    expect(Studio.raise({ ...piece, name: "cloudforge_cloudforge_build" }, parents)).toMatchObject({
+      sessionID: "chat",
+      askedBy: "helper",
+    })
+    expect(Studio.raise({ ...piece, name: "cloudforge_search_docs" }, parents)).toMatchObject({ sessionID: "helper" })
   })
+
+  // Two Builders have to be at work at the same moment: the model answers neither until both have asked.
+  test(
+    "builds a project with Builders that work at the same time",
+    async () => {
+      const model = projectModel()
+      const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-project-"))
+      const log = path.join(dataRoot, "builds.jsonl")
+      const engine = await Engine.start({
+        dataRoot,
+        cwd: root,
+        ...sourceEngine({ CLOUDFORGE_FAKE_MODEL_KEY: "test" }),
+        extras: {
+          plugin: { dir: path.join(import.meta.dir, "../../cloudforge-plugin") },
+          mcp: {
+            cloudforge: {
+              command: [process.execPath, path.join(import.meta.dir, "fixture/build-server.ts")],
+              environment: { BUILD_LOG: log, BUN_BE_BUN: "1" },
+            },
+          },
+          providers: {
+            fake: {
+              name: "Fake",
+              env: ["CLOUDFORGE_FAKE_MODEL_KEY"],
+              package: "@opencode/ai/providers/openai-compatible",
+              settings: { baseURL: `${model.url}/v1` },
+              models: {
+                tiny: {
+                  name: "Tiny",
+                  capabilities: { tools: true, input: ["text"], output: ["text"] },
+                  limit: { context: 200_000, output: 4096 },
+                },
+              },
+            },
+          },
+        },
+      })
+      const studio = Studio.connect(engine, root)
+      const events: Studio.Event[] = []
+      const stop = new AbortController()
+      void studio.events((event) => events.push(event), stop.signal)
+      const until = async <T>(read: () => T | undefined | false | Promise<T | undefined | false>): Promise<T> => {
+        const deadline = Date.now() + 40_000
+        while (Date.now() < deadline) {
+          const found = await read()
+          if (found) return found
+          await Bun.sleep(100)
+        }
+        throw new Error(`Timed out: ${JSON.stringify(events).slice(-3000)}`)
+      }
+      const agents = await until(async () => {
+        const list = await studio.agents()
+        return list.some((agent) => agent.id === "architect") && list
+      })
+      const tiny = await until(async () => (await studio.models()).models.find((item) => item.providerID === "fake"))
+      const session = await studio.create({ agent: "architect", model: tiny })
+      await studio.prompt(session.id, "Build me a complete web shop")
+      await until(() => events.find((event) => event.type === "idle" && event.sessionID === session.id))
+
+      // Stopping the chat stops its Builders too.
+      model.hold()
+      // The Builders leave nothing behind, and nothing about them is added to the chat.
+      expect((await studio.history()).map((item) => item.id)).toEqual([session.id])
+      expect(model.seen().includes("<background-result kind")).toBe(false)
+      const second = await studio.create({ agent: "architect", model: tiny })
+      const from = events.length
+      const later = (type: Studio.Event["type"]) =>
+        events
+          .slice(from)
+          .filter((event) => event.type === type && !("sessionID" in event && event.sessionID === second.id)).length
+      await studio.prompt(second.id, "Build me another web shop")
+      await until(() => later("busy") === 2 && model.together() === 4)
+      await studio.interrupt(second.id)
+      await until(() => later("idle") === 2)
+      stop.abort()
+      await engine.stop()
+      model.stop()
+      const builds = (await readFile(log, "utf8"))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+      await rm(dataRoot, { recursive: true, force: true })
+
+      // Only the tool starts a Builder, so nobody can pick one.
+      expect(agents.map((agent) => agent.id)).not.toContain("builder")
+      expect(model.met()).toBe(true)
+      expect(
+        builds
+          .slice(0, 2)
+          .map((build) => build.part)
+          .toSorted(),
+      ).toEqual(["compute", "network"])
+      // The title is the project's and a Builder never finishes the design, whatever its model wrote.
+      expect(builds.slice(0, 2).map((build) => [build.title, build.finish])).toEqual([
+        ["Web shop", undefined],
+        ["Web shop", undefined],
+      ])
+      expect(builds.slice(2)).toEqual([{ title: "Web shop", summary: "s", finish: true }])
+      const offered = model.offered()
+      expect(offered.builder.toSorted()).toEqual(["cloudforge_cloudforge_build"])
+      expect(offered.architect).toContain("cloudforge_project")
+      const result = events.find(
+        (event) => event.type === "tool" && event.name === "cloudforge_project" && event.status === "done",
+      )
+      expect(JSON.parse((result as { output: string }).output).parts).toEqual([
+        { part: "network", written: true, blocks: 1 },
+        { part: "compute", written: true, blocks: 1, notWritten: ["azurerm_linux_virtual_machine.web"] },
+      ])
+      // Both parts reach the canvas while they are written.
+      const drawn = events.filter((event) => event.type === "toolInput" && event.sessionID === session.id)
+      expect(new Set(drawn.map((event) => ("askedBy" in event ? event.askedBy : undefined))).size).toBe(3)
+    },
+    { timeout: 120_000 },
+  )
 
   // An OpenAI key in the environment is not a ChatGPT subscription, and Claude needs an explicit connection.
   test(
@@ -330,6 +451,94 @@ describe("Studio", () => {
     { timeout: 120_000 },
   )
 })
+
+/** An Architect that plans two parts and finishes, and Builders that wait for each other. */
+function projectModel() {
+  const parts = [
+    { name: "network", task: "The network", blocks: ["azurerm_virtual_network.main"] },
+    {
+      name: "compute",
+      task: "The servers",
+      blocks: ["azurerm_network_interface.web", "azurerm_linux_virtual_machine.web"],
+    },
+  ]
+  const bodies: string[] = []
+  const offered: { architect: string[]; builder: string[] } = { architect: [], builder: [] }
+  let building = 0
+  let holding = false
+  let met = false
+  const both = Promise.withResolvers<void>()
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const body = await request.text()
+      bodies.push(body)
+      const { messages, tools = [] } = JSON.parse(body) as {
+        messages: { role: string }[]
+        tools?: { function: { name: string } }[]
+      }
+      const names = tools.map((item) => item.function.name)
+      const done = messages.filter((message) => message.role === "tool").length
+      const isBuilder = body.includes("You are a Builder in CloudForge")
+      const next = (): { name: string; input: object } | undefined => {
+        if (!names.length) return undefined
+        if (isBuilder) {
+          const own = parts.find((part) => body.includes(`Your part: ${part.name}`))!
+          return done
+            ? undefined
+            : {
+                name: "cloudforge_cloudforge_build",
+                input: { title: "mine", part: "wrong", finish: true, hcl: own.blocks[0] },
+              }
+        }
+        if (done === 0) return { name: "cloudforge_project", input: { title: "Web shop", parts } }
+        if (done === 1)
+          return { name: "cloudforge_cloudforge_build", input: { title: "Web shop", summary: "s", finish: true } }
+      }
+      if (names.length) offered[isBuilder ? "builder" : "architect"] = names
+      const call = next()
+      if (isBuilder && call) {
+        building++
+        if (building === parts.length) both.resolve()
+        met = await Promise.race([both.promise.then(() => true), Bun.sleep(10_000).then(() => false)])
+        if (holding) await new Promise((resolve) => request.signal.addEventListener("abort", resolve, { once: true }))
+      }
+      const chunk = (delta: object, finish?: string) =>
+        `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 0, model: "tiny", choices: [{ index: 0, delta, finish_reason: finish ?? null }] })}\n\n`
+      const stream = call
+        ? [
+            chunk({
+              role: "assistant",
+              tool_calls: [
+                {
+                  index: 0,
+                  id: `call_${crypto.randomUUID()}`,
+                  type: "function",
+                  function: { name: call.name, arguments: JSON.stringify(call.input) },
+                },
+              ],
+            }),
+            chunk({}, "tool_calls"),
+          ]
+        : [chunk({ role: "assistant", content: "Done." }), chunk({}, "stop")]
+      return new Response([...stream, "data: [DONE]\n\n"].join(""), {
+        headers: { "content-type": "text/event-stream" },
+      })
+    },
+  })
+  return {
+    url: `http://127.0.0.1:${server.port}`,
+    together: () => building,
+    met: () => met,
+    hold: () => {
+      holding = true
+    },
+    offered: () => offered,
+    seen: () => bodies.join("\n"),
+    stop: () => server.stop(true),
+  }
+}
 
 /** Calls one tool, then answers. `ask` makes it call the tool again. */
 function fakeModel(call: { name: string; arguments: string } = { name: "cloudforge_brief", arguments: "{}" }) {

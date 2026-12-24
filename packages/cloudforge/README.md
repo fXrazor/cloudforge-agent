@@ -77,7 +77,8 @@ OpenCode name or logo.
 prompt, agent and model switch, interrupt, permission replies, and engine events mapped to Studio events (`busy`,
 `idle`, `failed`, `text`, `reasoning`, `tool`, `toolInput` (a tool's input while the model writes it), `permission`, `question`, `answered`). A helper agent's permission
 requests and questions carry the session of the chat that started it, with the helper's own in `askedBy`; the reply
-goes there. A form the panel cannot show is cancelled at once, so an agent never waits for nobody. `Engine.start({ extras })` takes the plugin, local MCP
+goes there. The same holds for the `cloudforge_build` calls of the Builders, so the canvas can draw every part of a project
+while it is written. A form the panel cannot show is cancelled at once, so an agent never waits for nobody. `Engine.start({ extras })` takes the plugin, local MCP
 servers (CloudForge's service with a scoped grant gives agents `cloudforge_build`) and model providers.
 
 The engine config denies `execute` (Code Mode), so agents get every plugin and MCP tool by its own name. Left on, a
@@ -91,4 +92,5 @@ sees `execute` run. OpenCode's session, machine, automation and artifact tools a
 - `dist/context/cloudforge-context-mcp.mjs`: the context graph MCP server for the Claude and Codex harnesses.
 
 `test/studio.test.ts` runs a real engine with the plugin against a fake OpenAI-compatible model that calls
-`cloudforge_brief` and answers, and checks the streamed events.
+`cloudforge_brief` and answers, and checks the streamed events. Another one plans a project of two parts and checks that
+both Builders are at work at the same moment and that stopping the chat stops them.
