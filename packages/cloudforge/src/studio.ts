@@ -211,9 +211,10 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
 
     async models(): Promise<{ readonly models: Model[]; readonly default?: Model }> {
       const [list, chosen] = await Promise.all([client.model.list({ location }), client.model.default({ location })])
-      const shape = (model: { modelID: string; providerID: string; name: string }) => ({
+      const shape = (model: { id: string; providerID: string; name: string }) => ({
         providerID: String(model.providerID),
-        id: model.modelID,
+        // Not `modelID`: a speed of a model ("…-fast") shares that with the model itself.
+        id: model.id,
         name: model.name,
       })
       return { models: list.data.map(shape), default: chosen.data ? shape(chosen.data) : undefined }
