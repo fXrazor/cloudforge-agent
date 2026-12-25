@@ -61,6 +61,19 @@ test("builds a plain request itself and tells the model it is done", async () =>
   await door.stop()
 })
 
+test("starts a large request from a whole design and leaves the rest to the model", async () => {
+  const input = { title: "Hub", use: "design:hub" }
+  const door = await open({
+    plan: { input, said: "It is there.", waits: "Press Apply.", then: "Add the rest." },
+    land: { landed: true },
+  })
+  const [note] = await door.send("build a hub and spoke network with a bastion")
+  expect(note).toContain("It is there. Made by Architect Otter. Add the rest.")
+  expect(note).not.toContain("Call no tool")
+  expect(door.built).toEqual([input])
+  await door.stop()
+})
+
 test("gives the model the design without its secrets, once, and lands what it builds", async () => {
   const door = await open({ plan: { change: true, facts: "block:x" }, land: { landed: true } })
   const [note] = await door.send("add a shop")

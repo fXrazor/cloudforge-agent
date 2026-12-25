@@ -127,9 +127,9 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
       // What the checks refused is for the model.
       if (/"built":\s*true/.test(output)) {
         const { landed } = await ask({ step: "land", text, tool: build.id, output })
-        return done(
-          `${landed || /"applied":\s*true/.test(output) ? answer.said : answer.waits} Made by ${ownName(output) ?? job.agent}.`,
-        )
+        const what = `${landed || /"applied":\s*true/.test(output) ? answer.said : answer.waits} Made by ${ownName(output) ?? job.agent}.`
+        // A large request starts from a whole design. The model adds what the request has more.
+        return answer.then ? tell(`About the next message. ${what} ${answer.then}`) : done(what)
       }
     }
     if (!answer.change) return
