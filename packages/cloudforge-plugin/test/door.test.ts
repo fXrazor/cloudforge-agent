@@ -1,0 +1,110 @@
+import { expect, test } from "bun:test"
+import { mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { register } from "../door"
+
+const output = `{"built": true, "agent": "Architect Otter", "proposalId": "prop-1"}`
+
+/** The engine's hooks and one build tool, with CloudForge's answers by step. */
+async function open(answers: Record<string, object>, session: object = {}) {
+  const root = mkdtempSync(path.join(tmpdir(), "cf-door-"))
+  writeFileSync(path.join(root, "key"), "k")
+  writeFileSync(
+    path.join(root, "main.tf"),
+    `resource "azurerm_mssql_server" "sql" {\n  administrator_login_password = "hunter2"\n}\n`,
+  )
+  const asked: { step: string }[] = []
+  const server = Bun.serve({
+    port: 0,
+    fetch: async (request) => {
+      const body = (await request.json()) as { step: string }
+      asked.push(body)
+      return request.headers.get("authorization") === "Bearer k"
+        ? Response.json(answers[body.step] ?? {})
+        : new Response("", { status: 401 })
+    },
+  })
+  const hooks = new Map<string, (event: any) => unknown>()
+  const built: unknown[] = []
+  const hook = (name: string, callback: (event: any) => unknown) => hooks.set(name, callback)
+  const build = {
+    id: "cloudforge-shop_cloudforge_build",
+    execute: async (input: unknown) => (built.push(input), { content: output }),
+  }
+  const ctx = {
+    session: { hook, get: async () => session },
+    tool: { hook, list: async () => [build] },
+    model: { list: async () => ({ data: [{ providerID: "p", id: "m", variants: [{ id: "high" }, { id: "low" }] }] }) },
+  }
+  await register(ctx as never, { url: server.url.href, keyFile: path.join(root, "key") }, root, () => "Architect")
+  const send = async (text: string) => {
+    const messages: { text: string }[] = []
+    await hooks.get("prompt")!({ sessionID: "s", prompt: { text } })
+    await hooks.get("experimental.step")!({ sessionID: "s", first: true, messages })
+    return messages.map((message) => message.text)
+  }
+  return { send, hooks, built, steps: () => asked.map((body) => body.step), stop: () => server.stop(true) }
+}
+
+test("builds a plain request itself and tells the model it is done", async () => {
+  const input = { title: "Add", hcl: "x" }
+  const door = await open({ plan: { input, said: "It is there.", waits: "Press Apply." }, land: { landed: true } })
+  const [note] = await door.send("build an azure vm")
+  expect(note).toStartWith("[CloudForge] ")
+  expect(note).toContain("It is there. Made by Architect Otter.")
+  expect(door.built).toEqual([input])
+  await door.hooks.get("experimental.idle")!({ sessionID: "s" })
+  await Bun.sleep(50)
+  // The start is told without waiting for it, so it may arrive after the question.
+  expect(door.steps().sort()).toEqual(["begin", "end", "land", "plan"])
+  await door.stop()
+})
+
+test("gives the model the design without its secrets, once, and lands what it builds", async () => {
+  const door = await open({ plan: { change: true, facts: "block:x" }, land: { landed: true } })
+  const [note] = await door.send("add a shop")
+  expect(note).toContain("azurerm_mssql_server")
+  expect(note).toContain("block:x")
+  expect(note).not.toContain("hunter2")
+  const event = {
+    sessionID: "s",
+    tool: "cloudforge-shop_cloudforge_build",
+    status: "completed",
+    result: { content: output },
+  }
+  await door.hooks.get("execute.after")!(event)
+  expect(event.result.content).toContain("on the canvas already")
+  expect((await door.send("add another"))[0]).not.toContain("azurerm_mssql_server")
+  await door.stop()
+})
+
+test("asks for little thinking once the model has the facts, unless the user chose", async () => {
+  const door = await open({ plan: { change: true, facts: "block:x" } })
+  const variant = async (chosen?: string) => {
+    const event = { sessionID: "s", kind: "primary", model: { providerID: "p", id: "m", variant: chosen } }
+    await door.hooks.get("experimental.model.resolve")!(event)
+    return event.model.variant
+  }
+  const before = await variant()
+  await door.send("add a shop")
+  const during = [await variant("default"), await variant("high")]
+  await door.hooks.get("experimental.idle")!({ sessionID: "s" })
+  expect([before, ...during, await variant()]).toEqual([undefined, "low", "high", undefined])
+  await door.stop()
+})
+
+test("leaves CloudForge's own models, helpers and a closed CloudForge alone", async () => {
+  const plan = { change: true, facts: "block:x" }
+  const own = await open({ plan }, { model: { providerID: "cloudforge" } })
+  const helper = await open({ plan }, { parentID: "p" })
+  const closed = await open({ plan })
+  await closed.stop()
+  expect([await own.send("add a shop"), await helper.send("add a shop"), await closed.send("add a shop")]).toEqual([
+    [],
+    [],
+    [],
+  ])
+  expect([own.steps(), helper.steps()]).toEqual([["begin"], []])
+  await Promise.all([own.stop(), helper.stop()])
+})
