@@ -26,6 +26,10 @@ A card on the canvas can show a page of the project. The card and the file are t
 
 Link to another page with its file name in double square brackets, as in [[Hub and spoke network]]. Link to a resource with its Terraform address after a hash, as in [the vault](#azurerm_key_vault.shop). When you rename or move a file, change the links to it too.
 
+## Diagrams and tags in a page
+
+A code block with the language mermaid or dbml is drawn in the page; use dbml for database tables. A tag is a word with a hash behind a line, as in #cost. Do not put tags in headings.
+
 ## Zettelkasten notes
 
 A permanent note holds one idea in plain words and links to the notes it belongs with. Its id is its place: 1, then 1a and 1b for notes that continue 1, then 1a1 for one that continues 1a. Before you add one, read the ids in docs/notes/permanent and take the next free one, in quotes, with the note it continues: id: "1b" and follows: "[[State is a shared resource]]". Never change the id of a note that exists. A literature note says what a source says, with source holding its address and author who wrote it. from on a permanent note links the note it was written from. Put a quick thought in a fleeting note, not in a permanent one.

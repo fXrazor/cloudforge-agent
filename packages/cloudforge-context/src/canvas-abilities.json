@@ -50,6 +50,12 @@
       "about": "A Kanban board with columns and cards"
     },
     {
+      "id": "element:table",
+      "kind": "element",
+      "label": "table",
+      "about": "A database table with its columns; lines between tables are relations"
+    },
+    {
       "id": "element:mind",
       "kind": "element",
       "label": "mind",
@@ -1390,11 +1396,11 @@
       "id": "ability:add_diagram",
       "kind": "ability",
       "label": "Draw a diagram",
-      "about": "Draws a flowchart, mind map or Kanban board from Mermaid text.",
+      "about": "Draws a flowchart, mind map, Kanban board or database diagram from Mermaid text.",
       "words": "new flowchart mermaid mindmap mind map kanban diagram flow process draw",
       "input": {
         "mermaid": {
-          "about": "Mermaid flowchart, mindmap or kanban text",
+          "about": "Mermaid flowchart, mindmap, kanban or erDiagram text",
           "type": "text"
         },
         "near": {
@@ -1408,6 +1414,132 @@
         "mermaid": "flowchart LR\n A[Client] --> B[API]"
       },
       "byHand": "More shapes, Diagram from Mermaid text"
+    },
+    {
+      "id": "ability:write_schema",
+      "kind": "ability",
+      "label": "Draw or change database tables",
+      "about": "Draws an entity relationship diagram (ERD) from DBML or from SQL with CREATE TABLE. A table that is already drawn is matched by its name and changed where it stands, so write every column and relation of each table you name; tables you leave out stay as they are.",
+      "words": "erd er diagram entity relationship database db schema tables sql dbml data model foreign key primary key create new design ddl",
+      "input": {
+        "schema": {
+          "about": "DBML, or SQL with CREATE TABLE statements",
+          "type": "text"
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "write_schema",
+        "schema": "Table customers {\n  id integer [pk, increment]\n  email varchar(255) [not null, unique]\n}\nTable orders {\n  id integer [pk, increment]\n  customer_id integer [not null, ref: > customers.id]\n}"
+      },
+      "byHand": "Database (ERD) in the Design section of the library, or paste SQL on the canvas"
+    },
+    {
+      "id": "ability:edit_table",
+      "kind": "ability",
+      "label": "Change a database table",
+      "about": "Adds, changes or deletes one column of a table, or changes the note and colour of the table. “points_at” makes a foreign key.",
+      "words": "erd column field attribute key primary foreign unique not null default type index relation relate table database add rename",
+      "input": {
+        "on": {
+          "about": "The element: \"this\", its name, or its address",
+          "type": "element"
+        },
+        "change": {
+          "about": "What to do",
+          "type": "choice",
+          "choices": [
+            "add column",
+            "change column",
+            "delete column",
+            "change table"
+          ]
+        },
+        "column": {
+          "about": "The name of the column",
+          "type": "text",
+          "optional": true
+        },
+        "to": {
+          "about": "A new name for the column",
+          "type": "text",
+          "optional": true
+        },
+        "type": {
+          "about": "Its type, as the database writes it",
+          "type": "text",
+          "optional": true
+        },
+        "rules": {
+          "about": "All rules that hold, separated by commas: primary key, not null, unique, auto number; “none” clears them",
+          "type": "text",
+          "optional": true
+        },
+        "default": {
+          "about": "The default, as in SQL",
+          "type": "text",
+          "optional": true
+        },
+        "note": {
+          "about": "A note on the column or the table",
+          "type": "text",
+          "optional": true
+        },
+        "points_at": {
+          "about": "The table and column it is a key to, as customers.id; “nothing” removes it",
+          "type": "text",
+          "optional": true
+        },
+        "on_delete": {
+          "about": "What happens to its rows when the row it points at is deleted",
+          "type": "choice",
+          "choices": [
+            "cascade",
+            "restrict",
+            "set null",
+            "set default",
+            "no action"
+          ],
+          "optional": true
+        },
+        "colour": {
+          "about": "Colour of the table, as a name or #rrggbb",
+          "type": "colour",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "edit_table",
+        "on": "orders",
+        "change": "add column",
+        "column": "placed_at",
+        "type": "timestamp",
+        "rules": "not null",
+        "default": "now()"
+      },
+      "byHand": "Click the column in the table"
+    },
+    {
+      "id": "ability:tidy_tables",
+      "kind": "ability",
+      "label": "Tidy the tables",
+      "about": "Lays database tables out by their relations, without overlaps.",
+      "words": "erd arrange layout auto order clean up tables database",
+      "input": {
+        "on": {
+          "about": "The tables; all of them when left out",
+          "type": "elements",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "tidy_tables"
+      },
+      "byHand": "Select the tables and use Tidy on the bar"
     },
     {
       "id": "ability:draw_design",
@@ -1597,6 +1729,9 @@
             "cycle",
             "sequence",
             "erd",
+            "erd-accounts",
+            "erd-warehouse",
+            "erd-blog",
             "class",
             "use-case",
             "c4",
@@ -2119,6 +2254,11 @@
     },
     {
       "source": "ability:rename",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:rename",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2165,6 +2305,11 @@
     {
       "source": "ability:connect",
       "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:connect",
+      "target": "element:table",
       "relation": "works on"
     },
     {
@@ -2229,6 +2374,11 @@
     },
     {
       "source": "ability:move",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:move",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2274,6 +2424,11 @@
     },
     {
       "source": "ability:put_in",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:put_in",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2319,6 +2474,11 @@
     },
     {
       "source": "ability:resize",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:resize",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2360,6 +2520,11 @@
     {
       "source": "ability:match_size",
       "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:match_size",
+      "target": "element:table",
       "relation": "works on"
     },
     {
@@ -2424,6 +2589,11 @@
     },
     {
       "source": "ability:align",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:align",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2469,6 +2639,11 @@
     },
     {
       "source": "ability:duplicate",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:duplicate",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2514,6 +2689,11 @@
     },
     {
       "source": "ability:delete",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:delete",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2545,6 +2725,11 @@
     {
       "source": "ability:style",
       "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:style",
+      "target": "element:table",
       "relation": "works on"
     },
     {
@@ -2614,6 +2799,11 @@
     },
     {
       "source": "ability:layer",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:layer",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2659,6 +2849,11 @@
     },
     {
       "source": "ability:group",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:group",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2700,6 +2895,11 @@
     {
       "source": "ability:lock",
       "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lock",
+      "target": "element:table",
       "relation": "works on"
     },
     {
@@ -2794,6 +2994,11 @@
     },
     {
       "source": "ability:add_frame",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:add_frame",
       "target": "element:mind",
       "relation": "works on"
     },
@@ -2824,6 +3029,46 @@
     },
     {
       "source": "ability:add_diagram",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_schema",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_schema",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_schema",
+      "target": "ability:edit_table",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:write_schema",
+      "target": "ability:tidy_tables",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:edit_table",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:edit_table",
+      "target": "ability:write_schema",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:tidy_tables",
+      "target": "element:table",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:tidy_tables",
       "target": "element:design",
       "relation": "works on"
     },
@@ -2980,6 +3225,11 @@
     {
       "source": "ability:write_page",
       "target": "element:board",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:write_page",
+      "target": "element:table",
       "relation": "works on"
     },
     {
