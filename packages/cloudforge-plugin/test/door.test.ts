@@ -151,6 +151,8 @@ test("leaves CloudForge's own models, helpers and a closed CloudForge alone", as
     [],
     [],
   ])
+  // The start is told without waiting for it.
+  await Bun.sleep(50)
   expect([own.steps(), helper.steps()]).toEqual([["begin"], []])
   await Promise.all([own.stop(), helper.stop()])
 })
