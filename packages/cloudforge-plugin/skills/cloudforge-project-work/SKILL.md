@@ -1,7 +1,7 @@
 ---
 name: cloudforge-project-work
 description: Read and write the project's own documents and work items, the Markdown pages in docs that CloudForge shows as pages, a board and a timeline.
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Project documents and work
@@ -11,6 +11,12 @@ The project keeps its documentation and its work as Markdown files in the docs f
 ## What a page looks like
 
 A page starts with properties between two lines of three dashes, then Markdown. The file name is the title. The property type says what it is and decides the folder: work in docs/work, runbook in docs/runbooks, decision in docs/decisions, incident in docs/incidents, meeting in docs/meetings, daily in docs/daily, concept in docs/concepts, api in docs/apis, slo in docs/slos, policy in docs/policies, and note in docs itself. The notes of the Zettelkasten are fleeting, literature, permanent and index, in docs/notes with a folder for each. If the project uses another folder, follow what is there: people make their own folders and move pages between them. Do not write a table of contents in a page, because CloudForge makes one from the headings.
+
+## Pages and architectures
+
+A page belongs to the project, not to one canvas. The property architecture names the architecture it is about, or a list of them, by the name the person sees. A page about the whole project has none. Set it when you write a page about one architecture. If a page names an architecture that is gone, the page is still valid: say that the architecture was deleted, and do not remove the page or the name unless the person asks.
+
+A card on the canvas can show a page of the project. The card and the file are the same page, so change the file and the canvas follows. Notes that were only written on a canvas are not files. They are kept with that canvas and CloudForge lists them in Documents; the person makes a page of one with Keep as Project Page. Do not copy such a note into a file yourself, because then there are two.
 
 ## Links
 
