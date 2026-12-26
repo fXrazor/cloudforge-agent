@@ -274,7 +274,7 @@ describe("Comments", () => {
     expect(post([])).toContain("at least one edit")
     expect(existsSync(commentsFile)).toBe(false)
     const edits = [{ do: "rename", on: "this", to: "snet-web" }]
-    expect(post(edits)).toContain("1 proposed changes wait for the user")
+    expect(post(edits)).toContain("1 proposed changes")
     const saved = JSON.parse(readFileSync(commentsFile, "utf8")).comments[0]
     expect(saved.edits).toEqual(edits)
     const better = [{ do: "add_note", text: "Ask first", near: "this" }]

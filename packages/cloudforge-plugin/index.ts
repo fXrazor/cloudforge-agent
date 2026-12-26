@@ -3,6 +3,7 @@ import path from "node:path"
 import { Context, Tools } from "@cloudforge/context"
 import { Plugin } from "@opencode/plugin"
 import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
+import { register as openDoor, type Door } from "./door"
 import { load } from "./own-agents"
 import { builder, instructions as builderInstructions, register, type HelperModel } from "./project"
 
@@ -26,6 +27,8 @@ export interface Options {
   readonly agentDirs?: readonly string[]
   /** The model for the agents that write the parts of a project. Without it they use the model of the chat. */
   readonly helperModel?: HelperModel
+  /** CloudForge itself, for the agents of the Agents window. Without it a model gets each message as it is. */
+  readonly door?: Door
 }
 
 /** The files of the architecture an agent started in, from `scopesFile`. A folder that is not listed gets none. */
@@ -164,6 +167,13 @@ export default Plugin.define({
     )
 
     await register(ctx, options.helperModel)
+    if (options.door)
+      await openDoor(
+        ctx,
+        options.door,
+        options.root ?? ctx.location.directory,
+        (id) => agents[id as keyof typeof agents]?.name,
+      )
 
     await ctx.agent.transform((editor) => {
       editor.update(builder, (item) => {

@@ -125,7 +125,7 @@ export function resolve(file: string, id: string, resolved = true) {
 export function format(comment: Comment) {
   const where = comment.file && comment.line ? ` (${comment.file}:${comment.line})` : ""
   const replies = comment.replies.map((item) => `\n    ${item.author}: ${item.text}`).join("")
-  return `- ${comment.id} [${comment.severity}${comment.resolved ? ", resolved" : ""}] ${comment.target}${where} by ${comment.author}: ${comment.text}${replies}${comment.edits?.length ? `\n    (${comment.edits.length} proposed changes wait for the user)` : ""}`
+  return `- ${comment.id} [${comment.severity}${comment.resolved ? ", resolved" : ""}] ${comment.target}${where} by ${comment.author}: ${comment.text}${replies}${comment.edits?.length ? `\n    (${comment.edits.length} proposed changes: a drawing can land by itself, anything else waits for the user)` : ""}`
 }
 
 function valid(value: unknown): value is Comment {

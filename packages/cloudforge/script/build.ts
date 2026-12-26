@@ -17,12 +17,14 @@ const dist = path.join(dir, "dist")
 const target = process.env.OPENCODE_TARGET ?? "windows-x64"
 const windows = target.startsWith("windows")
 const staging = path.join(dist, "cli")
+const version: string = (await Bun.file(path.join(cli, "package.json")).json()).version
 
 await rm(dist, { recursive: true, force: true })
 await mkdir(dist, { recursive: true })
 await $`bun run script/build.ts --skip-web-ui --outdir=${staging}`
   .cwd(cli)
-  .env({ ...process.env, OPENCODE_TARGET: target })
+  // CloudForge Agents opens chats only with an engine that reports a release version. The channel keeps its conversations.
+  .env({ OPENCODE_VERSION: version, OPENCODE_CHANNEL: "dev", ...process.env, OPENCODE_TARGET: target })
 
 const built = path.join(staging, `cli-${target}`, "bin", windows ? "opencode.exe" : "opencode")
 const output = path.join(dist, windows ? "cloudforge-agent.exe" : "cloudforge-agent")
@@ -33,7 +35,7 @@ const bytes = await Bun.file(output).bytes()
 const manifest = {
   name: "cloudforge-agent",
   target,
-  opencodeVersion: (await Bun.file(path.join(cli, "package.json")).json()).version,
+  opencodeVersion: version,
   commit: (await $`git rev-parse HEAD`.cwd(dir).text()).trim(),
   bytes: bytes.length,
   sha256: createHash("sha256").update(bytes).digest("hex"),

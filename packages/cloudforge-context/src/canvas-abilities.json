@@ -1368,11 +1368,11 @@
       "id": "ability:add_diagram",
       "kind": "ability",
       "label": "Draw a diagram",
-      "about": "Draws a flowchart or mind map from Mermaid text.",
-      "words": "new flowchart mermaid mindmap diagram flow process draw",
+      "about": "Draws a flowchart, mind map or Kanban board from Mermaid text.",
+      "words": "new flowchart mermaid mindmap mind map kanban diagram flow process draw",
       "input": {
         "mermaid": {
-          "about": "Mermaid flowchart or mindmap text",
+          "about": "Mermaid flowchart, mindmap or kanban text",
           "type": "text"
         },
         "near": {
@@ -1386,6 +1386,33 @@
         "mermaid": "flowchart LR\n A[Client] --> B[API]"
       },
       "byHand": "More shapes, Diagram from Mermaid text"
+    },
+    {
+      "id": "ability:draw_design",
+      "kind": "ability",
+      "label": "Draw the design as a mind map or board",
+      "about": "Makes a mind map of the open design, or a Kanban board with a card for every resource. CloudForge reads the design itself, so nothing has to be listed.",
+      "words": "mindmap mind map kanban board based on this design architecture overview from resources",
+      "input": {
+        "what": {
+          "about": "What to make of it",
+          "type": "choice",
+          "choices": [
+            "mind map",
+            "Kanban board"
+          ]
+        },
+        "near": {
+          "about": "The element it goes beside",
+          "type": "element",
+          "optional": true
+        }
+      },
+      "example": {
+        "do": "draw_design",
+        "what": "mind map"
+      },
+      "byHand": "Type “mind map of this design” in the box at the bottom"
     },
     {
       "id": "ability:add_board",
@@ -2777,6 +2804,21 @@
       "source": "ability:add_diagram",
       "target": "element:design",
       "relation": "works on"
+    },
+    {
+      "source": "ability:draw_design",
+      "target": "element:design",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:draw_design",
+      "target": "ability:add_branch",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:draw_design",
+      "target": "ability:edit_board",
+      "relation": "often followed by"
     },
     {
       "source": "ability:add_board",
