@@ -9,7 +9,11 @@ Fast, low-latency agent workflow for CloudForge MCP tools and VS Code's open-sou
 
 ## Build in one call
 
-Call cloudforge_build with a title and every Terraform block of the design. Name ready-made designs and blocks from cloudforge_recall in `use`, and write only what differs or is missing in `hcl`. Nothing has to be read first: CloudForge merges the blocks into the current files, adds the provider setup and checks the result. If it lists problems, correct them and send all blocks again.
+Call cloudforge_build with a title and every Terraform block of the design. Name ready-made designs and blocks from cloudforge_recall in `use`, and write only what differs or is missing in `hcl`. Nothing has to be read first: CloudForge merges the blocks into the current files, adds the provider setup and checks the result. The user sees each block on the canvas as soon as its text is complete, so put the most important ones first. If it lists problems, it keeps the blocks: send only the corrected ones, with finish = true. A small change, such as another VM size, is one call with that one block.
+
+For a large known design, such as a hub and spoke, start from the whole design in `use` and add what is missing. When a message from [CloudForge] says that something is on the canvas already, do not build it again.
+
+Use a secret by reference: a sensitive variable, a key vault, or the name of a stored secret (`secret_name` in a container app). Never pass a password as a plain environment variable.
 
 ## Look something up only when it is in doubt
 

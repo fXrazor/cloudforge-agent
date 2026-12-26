@@ -157,12 +157,58 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
     if (low) event.model = { ...event.model, variant: low.id as typeof event.model.variant }
   })
 
+  // The canvas draws each block when its text is complete, whichever provider the model comes from.
+  const calls = new Map<
+    string,
+    { readonly session: string; readonly body: object; text: string; sent: Promise<unknown> }
+  >()
+  const send = (call: string, over = false) => {
+    const now = calls.get(call)
+    if (!now) return
+    if (over) calls.delete(call)
+    // One after the other, or the pieces arrive in the wrong order. Without a piece the call is over.
+    now.sent = now.sent.then(() => {
+      const input = over ? undefined : now.text
+      now.text = ""
+      return ask({ ...now.body, input })
+    })
+  }
+  const follow = async () => {
+    for await (const event of ctx.event.subscribe({
+      types: ["session.tool.input.started", "session.tool.input.delta"],
+    })) {
+      const { sessionID, id } = event.data
+      if (event.type === "session.tool.input.started") {
+        if (!buildTool.test(event.data.name)) continue
+        const parent = working.has(sessionID)
+          ? sessionID
+          : (await ctx.session.get({ sessionID }).catch(() => undefined))?.parentID
+        const job = parent && working.get(parent)
+        if (job)
+          calls.set(id, {
+            session: sessionID,
+            body: { step: "write", tool: event.data.name, agent: job.agent, call: id },
+            text: "",
+            sent: Promise.resolve(),
+          })
+        continue
+      }
+      const call = calls.get(id)
+      if (!call) continue
+      if (!call.text) setTimeout(() => send(id), 150)
+      call.text += event.data.delta
+    }
+  }
+  void follow().catch(() => {})
+
   // A change the user asked for goes onto the canvas while the model still writes its answer.
   await ctx.tool.hook("execute.after", async (event) => {
     const job = working.get(event.sessionID)
-    if (!job || job.own || event.status !== "completed" || !buildTool.test(event.tool)) return
+    if (!job || job.own || event.status !== "completed" || !buildTool.test(event.tool)) return send(event.id, true)
     const output = said(event.result.content)
     const { landed } = await ask({ step: "land", text: job.text, tool: event.tool, output })
+    // The real resources are there now, or a person looks at the change first.
+    send(event.id, true)
     if (landed)
       event.result = {
         ...event.result,
@@ -174,6 +220,7 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
     const job = working.get(event.sessionID)
     working.delete(event.sessionID)
     informed.delete(event.sessionID)
+    for (const [call, { session }] of calls) if (session === event.sessionID) send(call, true)
     if (job) void ask({ step: "end", ...job })
   })
 }

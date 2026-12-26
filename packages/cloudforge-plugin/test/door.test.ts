@@ -7,14 +7,14 @@ import { register } from "../door"
 const output = `{"built": true, "agent": "Architect Otter", "proposalId": "prop-1"}`
 
 /** The engine's hooks and one build tool, with CloudForge's answers by step. */
-async function open(answers: Record<string, object>, session: object = {}) {
+async function open(answers: Record<string, object>, session: object = {}, events?: () => AsyncIterable<object>) {
   const root = mkdtempSync(path.join(tmpdir(), "cf-door-"))
   writeFileSync(path.join(root, "key"), "k")
   writeFileSync(
     path.join(root, "main.tf"),
     `resource "azurerm_mssql_server" "sql" {\n  administrator_login_password = "hunter2"\n}\n`,
   )
-  const asked: { step: string }[] = []
+  const asked: { step: string; input?: string }[] = []
   const server = Bun.serve({
     port: 0,
     fetch: async (request) => {
@@ -35,6 +35,7 @@ async function open(answers: Record<string, object>, session: object = {}) {
   const ctx = {
     session: { hook, get: async () => session },
     tool: { hook, list: async () => [build] },
+    event: { subscribe: events ?? async function* () {} },
     model: { list: async () => ({ data: [{ providerID: "p", id: "m", variants: [{ id: "high" }, { id: "low" }] }] }) },
   }
   await register(ctx as never, { url: server.url.href, keyFile: path.join(root, "key") }, root, () => "Architect")
@@ -44,7 +45,7 @@ async function open(answers: Record<string, object>, session: object = {}) {
     await hooks.get("experimental.step")!({ sessionID: "s", first: true, messages })
     return messages.map((message) => message.text)
   }
-  return { send, hooks, built, steps: () => asked.map((body) => body.step), stop: () => server.stop(true) }
+  return { send, hooks, built, asked, steps: () => asked.map((body) => body.step), stop: () => server.stop(true) }
 }
 
 test("builds a plain request itself and tells the model it is done", async () => {
@@ -58,6 +59,38 @@ test("builds a plain request itself and tells the model it is done", async () =>
   await Bun.sleep(50)
   // The start is told without waiting for it, so it may arrive after the question.
   expect(door.steps().sort()).toEqual(["begin", "end", "land", "plan"])
+  await door.stop()
+})
+
+test("passes on a build call while the model writes it, in order, and says when it is over", async () => {
+  const say = Promise.withResolvers<void>()
+  const event = (kind: string, id: string, more: object) => ({
+    type: `session.tool.input.${kind}`,
+    data: { sessionID: "s", id, ...more },
+  })
+  const door = await open({}, {}, async function* () {
+    await say.promise
+    yield event("started", "other", { name: "read" })
+    yield event("delta", "other", { delta: "no" })
+    yield event("started", "c", { name: "cloudforge-shop_cloudforge_build" })
+    for (const delta of ['{"hcl":', '"resource']) yield event("delta", "c", { delta })
+    await Bun.sleep(250)
+    yield event("delta", "c", { delta: ' x"}' })
+  })
+  await door.send("add a firewall")
+  say.resolve()
+  await Bun.sleep(600)
+  await door.hooks.get("execute.after")!({
+    sessionID: "s",
+    id: "c",
+    tool: "cloudforge-shop_cloudforge_build",
+    status: "completed",
+    result: { content: output },
+  })
+  await Bun.sleep(50)
+  const written = door.asked.filter((body) => body.step === "write")
+  expect(written.map((body) => body.input)).toEqual(['{"hcl":"resource', ' x"}', undefined])
+  expect(written[0]).toMatchObject({ call: "c", agent: "CloudForge Agent" })
   await door.stop()
 })
 
