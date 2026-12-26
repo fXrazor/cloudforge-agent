@@ -1,7 +1,7 @@
 ---
 name: cloudforge-project-work
 description: Read and write the project's own documents and work items, the Markdown pages in docs that CloudForge shows as pages, a board and a timeline.
-version: 1.2.0
+version: 1.3.0
 ---
 
 # Project documents and work
@@ -20,7 +20,7 @@ Ordinary Markdown, and four things more. Side by side: <!-- columns 2 1 --> on i
 
 A page belongs to the project, not to one canvas. The property architecture names the architecture it is about, or a list of them, by the name the person sees. A page about the whole project has none. Set it when you write a page about one architecture. If a page names an architecture that is gone, the page is still valid: say that the architecture was deleted, and do not remove the page or the name unless the person asks.
 
-A card on the canvas can show a page of the project. The card and the file are the same page, so change the file and the canvas follows. Notes that were only written on a canvas are not files. They are kept with that canvas and CloudForge lists them in Documents; the person makes a page of one with Keep as Project Page. Do not copy such a note into a file yourself, because then there are two.
+A card on the canvas can show a page of the project. The card and the file are the same page, so change the file and the canvas follows. To put a page on the canvas, use the edit add_card with file set to its path in the project, such as docs/Shop.md. Notes that were only written on a canvas are not files. They are kept with that canvas and CloudForge lists them in Documents; the person makes a page of one with Keep as Project Page. Do not copy such a note into a file yourself, because then there are two.
 
 ## Links
 

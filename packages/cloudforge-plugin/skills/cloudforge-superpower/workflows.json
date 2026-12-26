@@ -100,7 +100,7 @@
     "cloudforge-documentation": {
       "version": "1",
       "inputs": "the blocks or the decision to write about",
-      "outputs": "a page, a runbook or a decision record, suggested on the canvas",
+      "outputs": "pages, a runbook or a decision record, and a flow diagram for a new design",
       "tools": [
         "cloudforge_node",
         "cloudforge_neighbors",
@@ -318,13 +318,13 @@
           "result": "findings of high severity fixed or named"
         },
         {
-          "title": "Write down why",
+          "title": "Draw and explain it",
           "skill": "cloudforge-documentation",
           "sections": [
             "A decision record",
-            "A page on a block"
+            "Pages that go with a design"
           ],
-          "result": "the main decision on the canvas",
+          "result": "a flow diagram and the pages that explain the design, unless the user wants none",
           "optional": true
         }
       ]

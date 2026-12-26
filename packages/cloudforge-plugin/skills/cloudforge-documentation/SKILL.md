@@ -1,12 +1,24 @@
 ---
 name: cloudforge-documentation
-description: Write short, true documentation on the canvas, such as a page on a block, a runbook, a decision record.
-version: 1.0.0
+description: Write short, true documentation, such as the flow diagram and pages that go with a new design, a page on a block, a runbook, a decision record.
+version: 1.1.0
 ---
 
 # Documentation
 
-Write short, true documentation on the canvas.
+Write short, true documentation, on the canvas and in the project.
+
+## Pages that go with a design
+
+A new design comes with a flow diagram and the pages somebody needs to understand and run it. Skip this when the user says they want no documentation, for a single resource, and for a small change to a design that has its pages.
+
+What to write: one page on how it works, always. A decision page when the design has a choice that somebody could question, such as one region or a public endpoint. A runbook when somebody has to do something by hand after it is deployed, such as filling in a secret or pointing a domain at it. Three pages at most. When the user names the documents they want, write those.
+
+The page on how it works starts with one or two sentences on what the design is for, then the flow diagram, then how a request or the data goes through it, then what the user still has to fill in. The diagram is a code block with the language mermaid that starts with flowchart LR. It shows how things work, not what is inside what, because the canvas shows that already: people and systems outside, the main parts by the name the user knows, and on each arrow what goes over it. Four to twelve parts. Write only what the design really has.
+
+How to hand them over: when the message says how to give the pages back, do exactly that and nothing more, because CloudForge then files them and puts them on the canvas with the change. Otherwise, when you can write files, first look in docs for pages about this architecture and update those instead of adding a second one. Write each page as a file the way cloudforge-project-work says, with the property architecture. Then put each on the canvas with the edit add_card and its file, and the flow with add_diagram: through cloudforge_live_canvas when live editing is on, through cloudforge_comment when it is off. When you cannot write files, put the text on the card itself with body.
+
+Last, say in one sentence which pages there are.
 
 ## A page on a block
 
