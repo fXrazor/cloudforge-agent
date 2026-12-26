@@ -1,7 +1,7 @@
 ---
 name: cloudforge-project-work
 description: Read and write the project's own documents and work items, the Markdown pages in docs that CloudForge shows as pages, a board and a timeline.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Project documents and work
@@ -10,11 +10,15 @@ The project keeps its documentation and its work as Markdown files in the docs f
 
 ## What a page looks like
 
-A page starts with properties between two lines of three dashes, then Markdown. The file name is the title. The property type says what it is and decides the folder: work in docs/work, runbook in docs/runbooks, decision in docs/decisions, incident in docs/incidents, meeting in docs/meetings, daily in docs/daily, concept in docs/concepts, api in docs/apis, slo in docs/slos, policy in docs/policies, and note in docs itself. If the project uses another folder, follow what is there.
+A page starts with properties between two lines of three dashes, then Markdown. The file name is the title. The property type says what it is and decides the folder: work in docs/work, runbook in docs/runbooks, decision in docs/decisions, incident in docs/incidents, meeting in docs/meetings, daily in docs/daily, concept in docs/concepts, api in docs/apis, slo in docs/slos, policy in docs/policies, and note in docs itself. The notes of the Zettelkasten are fleeting, literature, permanent and index, in docs/notes with a folder for each. If the project uses another folder, follow what is there: people make their own folders and move pages between them. Do not write a table of contents in a page, because CloudForge makes one from the headings.
 
 ## Links
 
-Link to another page with its file name in double square brackets, as in [[Hub and spoke network]]. Link to a resource with its Terraform address after a hash, as in [the vault](#azurerm_key_vault.shop). When you rename a file, change the links to it too.
+Link to another page with its file name in double square brackets, as in [[Hub and spoke network]]. Link to a resource with its Terraform address after a hash, as in [the vault](#azurerm_key_vault.shop). When you rename or move a file, change the links to it too.
+
+## Zettelkasten notes
+
+A permanent note holds one idea in plain words and links to the notes it belongs with. Its id is its place: 1, then 1a and 1b for notes that continue 1, then 1a1 for one that continues 1a. Before you add one, read the ids in docs/notes/permanent and take the next free one, in quotes, with the note it continues: id: "1b" and follows: "[[State is a shared resource]]". Never change the id of a note that exists. A literature note says what a source says, with source holding its address and author who wrote it. from on a permanent note links the note it was written from. Put a quick thought in a fleeting note, not in a permanent one.
 
 ## Work items
 
