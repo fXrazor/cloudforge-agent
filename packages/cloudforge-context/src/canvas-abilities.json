@@ -503,7 +503,7 @@
       "id": "ability:style",
       "kind": "ability",
       "label": "Style",
-      "about": "Changes the colours, border and text of drawings. A container box, such as a network, only takes a fill and a border colour.",
+      "about": "Changes the colours, border and text of drawings. A container box, such as a network, only takes a fill and a border colour. The fill of a database table is the colour of its header.",
       "words": "colour color fill background border font bold italic underline size look red green blue opacity align",
       "input": {
         "on": {
@@ -608,7 +608,7 @@
       "id": "ability:change_shape",
       "kind": "ability",
       "label": "Change shape",
-      "about": "Turns a drawing into another shape, a sticky note or plain text.",
+      "about": "Turns a drawing into another shape, a sticky note or plain text. Database tables and Kanban boards stay what they are.",
       "words": "convert into diamond circle rectangle note",
       "input": {
         "on": {
