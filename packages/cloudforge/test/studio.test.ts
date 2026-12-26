@@ -90,6 +90,24 @@ describe("Studio", () => {
       expect(transcript.items.some((item) => item.kind === "assistant" && item.text.includes("seven resources"))).toBe(
         true,
       )
+      // How full the chat is, and making room in it.
+      const usage = await studio.usage(session.id)
+      expect(usage.limit).toBe(200_000)
+      expect(usage.used).toBeGreaterThan(0)
+      expect(usage.full).toBeLessThanOrEqual(usage.limit)
+      await studio.compact(session.id)
+      const compacted = async (): Promise<void> => {
+        if (events.some((event) => event.type === "compacted" || event.type === "compactionFailed")) return
+        if (Date.now() > deadline) return
+        await Bun.sleep(100)
+        return compacted()
+      }
+      await compacted()
+      expect(events.some((event) => event.type === "compacting")).toBe(true)
+      expect(events.filter((event) => event.type === "compactionFailed")).toEqual([])
+      expect(events.some((event) => event.type === "compacted")).toBe(true)
+      // The summary is for the model. A person still finds the whole chat.
+      expect((await studio.read(session.id)).items).toEqual(transcript.items)
       const branch = await studio.branch(session.id)
       expect(branch.id).not.toBe(session.id)
       await expect(studio.branch(session.id, "unknown")).rejects.toThrow()
@@ -541,6 +559,9 @@ function projectModel() {
 }
 
 /** Calls one tool, then answers. `ask` makes it call the tool again. */
+// What the engine wants of a summary: at least the headings it names.
+const HEADING = "## Objective\nExplain the architecture.\n\nIt has seven resources"
+
 function fakeModel(call: { name: string; arguments: string } = { name: "cloudforge_brief", arguments: "{}" }) {
   const requests: string[] = []
   let calling = true
@@ -557,7 +578,10 @@ function fakeModel(call: { name: string; arguments: string } = { name: "cloudfor
       if (!answered) calling = false
       const stream = answered
         ? [
-            chunk({ role: "assistant", content: "It has seven resources" }),
+            chunk({
+              role: "assistant",
+              content: body.includes("Do not include the <template> tags") ? HEADING : "It has seven resources",
+            }),
             chunk({ content: " in four areas." }),
             chunk({}, "stop"),
           ]

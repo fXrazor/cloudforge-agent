@@ -71,7 +71,7 @@
       "id": "ability:rename",
       "kind": "ability",
       "label": "Rename",
-      "about": "Changes the name of a resource, or the text of a drawing. A resource has one name: its Terraform name is made from it, and stays as it is once the resource is saved.",
+      "about": "Changes the name of a resource, or the text of a drawing. For a resource this is its name in the cloud: its Terraform name is made from it, and stays as it is once the resource is saved.",
       "words": "change name title text label call it write",
       "input": {
         "on": {
@@ -173,7 +173,10 @@
           "choices": [
             "solid",
             "dashed",
-            "dotted"
+            "long-dash",
+            "dotted",
+            "dash-dot",
+            "dash-dot-dot"
           ],
           "optional": true
         },
@@ -183,7 +186,7 @@
           "optional": true
         },
         "width": {
-          "about": "Its width, 1 to 8",
+          "about": "Its width, 1 to 12",
           "type": "number",
           "optional": true
         },
@@ -214,7 +217,26 @@
             "diamond",
             "diamond-hollow",
             "bar",
-            "many"
+            "many",
+            "stealth",
+            "stealth-hollow",
+            "needle",
+            "double",
+            "open-double",
+            "half-top",
+            "half-bottom",
+            "tail",
+            "stop",
+            "square",
+            "square-hollow",
+            "target",
+            "socket",
+            "cross",
+            "slash",
+            "only-one",
+            "zero-one",
+            "one-many",
+            "zero-many"
           ],
           "optional": true
         },

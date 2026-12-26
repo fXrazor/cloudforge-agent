@@ -75,7 +75,8 @@ OpenCode name or logo.
 
 `src/studio.ts` is the small surface CloudForge AI Studio uses from the extension host: agents, models, sessions,
 prompt, agent and model switch, interrupt, permission replies, and engine events mapped to Studio events (`busy`,
-`idle`, `failed`, `text`, `reasoning`, `tool`, `toolInput` (a tool's input while the model writes it), `permission`, `question`, `answered`). A helper agent's permission
+`idle`, `failed`, `text`, `reasoning`, `tool`, `toolInput` (a tool's input while the model writes it), `permission`, `question`, `answered`,
+`compacting`, `compacted`, `compactionFailed`). `usage` says how full the chat is and `compact` sums it up. A helper agent's permission
 requests and questions carry the session of the chat that started it, with the helper's own in `askedBy`; the reply
 goes there. The same holds for the `cloudforge_build` calls of the Builders, so the canvas can draw every part of a project
 while it is written. A form the panel cannot show is cancelled at once, so an agent never waits for nobody. `Engine.start({ extras })` takes the plugin, local MCP

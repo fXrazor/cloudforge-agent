@@ -80,6 +80,9 @@ export type Event =
   | { readonly type: "busy"; readonly sessionID: string }
   | { readonly type: "idle"; readonly sessionID: string }
   | { readonly type: "failed"; readonly sessionID: string; readonly message: string }
+  /** The engine sums up the start of the chat, by itself or because it was asked to. */
+  | { readonly type: "compacting" | "compacted"; readonly sessionID: string }
+  | { readonly type: "compactionFailed"; readonly sessionID: string; readonly message: string }
   | { readonly type: "text"; readonly sessionID: string; readonly messageID: string; readonly delta: string }
   | { readonly type: "reasoning"; readonly sessionID: string; readonly messageID: string; readonly delta: string }
   | {
@@ -138,6 +141,8 @@ export interface Question {
   readonly multiple: boolean
 }
 
+type Message = Awaited<ReturnType<ReturnType<typeof OpenCode.make>["message"]["list"]>>["data"][number]
+
 export function connect(engine: Pick<Engine.Running, "url" | "headers">, directory: string) {
   const client = OpenCode.make({ baseUrl: engine.url, headers: { ...engine.headers } })
   const location = { directory }
@@ -148,6 +153,14 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     const session = await client.session.get({ sessionID })
     if (!local(session.location.directory)) throw new Error("Session belongs to another architecture")
     return session
+  }
+
+  /** Everything that was said, oldest first. The model's own context starts at the last summary, so it is not the whole chat. */
+  async function conversation(sessionID: string, found: Message[] = [], cursor?: string): Promise<Message[]> {
+    const page = await client.message.list({ sessionID, limit: 200, ...(cursor ? { cursor } : { order: "desc" }) })
+    const listed = [...found, ...page.data]
+    if (page.data.length < 200 || !page.cursor.next || listed.length >= 2000) return listed.toReversed()
+    return conversation(sessionID, listed, page.cursor.next)
   }
 
   /** The engine loads its providers in the background, so a sign-in method can be missing for the first seconds. */
@@ -175,7 +188,7 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
 
     async read(sessionID: string) {
       const session = await checked(sessionID)
-      const messages = await client.session.context({ sessionID })
+      const messages = await conversation(sessionID)
       const items: { kind: "user" | "assistant"; id: string; text: string; reasoning: string }[] = []
       for (const message of messages) {
         if (message.type === "user")
@@ -191,7 +204,7 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     async branch(sessionID: string, before?: string) {
       await checked(sessionID)
       if (before) {
-        const messages = await client.session.context({ sessionID })
+        const messages = await conversation(sessionID)
         const index = messages.findIndex((m) => m.type === "user" && m.id === before)
         if (index < 1 || !messages.slice(0, index).some((m) => m.type === "assistant"))
           throw new Error("Choose a completed turn")
@@ -356,6 +369,19 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       await client.session.interrupt({ sessionID })
     },
 
+    /** How much of what the model can read at once the chat takes. `full` is where the engine sums up the start by itself. */
+    async usage(sessionID: string) {
+      const { window, estimatedTotal } = await client.experimental.session.contextUsage({ sessionID, topItems: 1 })
+      // What the model wrote last is read again with the next message.
+      const used = window.measured ? window.measured + window.lastOutput : estimatedTotal
+      return { used, limit: window.limit, full: window.compactionTrigger ?? window.limit }
+    },
+
+    /** Sums up the chat so far, so that there is room again. */
+    async compact(sessionID: string) {
+      await client.session.compact({ sessionID })
+    },
+
     async reply(sessionID: string, requestID: string, decision: "once" | "always" | "reject") {
       await client.permission.reply({ sessionID, requestID, decision })
     },
@@ -429,6 +455,14 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
     return { type: "idle", sessionID }
   if (event.type === "session.execution.failed")
     return { type: "failed", sessionID, message: String((data.error as { message?: string })?.message ?? "Failed") }
+  if (event.type === "session.compaction.started") return { type: "compacting", sessionID }
+  if (event.type === "session.compaction.ended") return { type: "compacted", sessionID }
+  if (event.type === "session.compaction.failed")
+    return {
+      type: "compactionFailed",
+      sessionID,
+      message: String((data.error as { message?: string })?.message ?? "Failed"),
+    }
   if (event.type === "session.text.delta" || event.type === "session.reasoning.delta")
     return {
       type: event.type === "session.text.delta" ? "text" : "reasoning",

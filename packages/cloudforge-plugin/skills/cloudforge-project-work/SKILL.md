@@ -12,6 +12,10 @@ The project keeps its documentation and its work as Markdown files in the docs f
 
 A page starts with properties between two lines of three dashes, then Markdown. The file name is the title. The property type says what it is and decides the folder: work in docs/work, runbook in docs/runbooks, decision in docs/decisions, incident in docs/incidents, meeting in docs/meetings, daily in docs/daily, concept in docs/concepts, api in docs/apis, slo in docs/slos, policy in docs/policies, and note in docs itself. The notes of the Zettelkasten are fleeting, literature, permanent and index, in docs/notes with a folder for each. If the project uses another folder, follow what is there: people make their own folders and move pages between them. Do not write a table of contents in a page, because CloudForge makes one from the headings.
 
+## What the text can hold
+
+Ordinary Markdown, and four things more. Side by side: <!-- columns 2 1 --> on its own line, then <!-- column --> before each part, then <!-- /columns -->; two to four parts, and the numbers are the widths and may be left out. A formula: $E = mc^2$ in a line, or a code block with the language math. A diagram: a code block with the language mermaid. Another page shown in this one: ![[Hub and spoke network]] alone on a line, or ![[Hub and spoke network#Addresses]] for one section. Use them where they help the reader, and keep those marks when you change a page that has them.
+
 ## Pages and architectures
 
 A page belongs to the project, not to one canvas. The property architecture names the architecture it is about, or a list of them, by the name the person sees. A page about the whole project has none. Set it when you write a page about one architecture. If a page names an architecture that is gone, the page is still valid: say that the architecture was deleted, and do not remove the page or the name unless the person asks.
