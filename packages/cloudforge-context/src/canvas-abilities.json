@@ -2040,7 +2040,7 @@
       "id": "ability:add_card",
       "kind": "ability",
       "label": "Add a documentation card",
-      "about": "Adds a card that shows a page on the canvas.",
+      "about": "Adds a card that shows a page on the canvas. With file it shows that page of the project, and the two stay the same.",
       "words": "new document card runbook decision adr api slo policy note",
       "input": {
         "kind": {
@@ -2061,6 +2061,11 @@
         },
         "markdown": {
           "about": "The page in Markdown",
+          "type": "text",
+          "optional": true
+        },
+        "file": {
+          "about": "A Markdown file of the project to show, by its path from the project folder, such as docs/runbooks/Restore.md. Leave markdown out then",
           "type": "text",
           "optional": true
         },
