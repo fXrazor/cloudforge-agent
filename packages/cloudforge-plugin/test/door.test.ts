@@ -74,12 +74,12 @@ test("passes on a build call while the model writes it, in order, and says when 
     yield event("delta", "other", { delta: "no" })
     yield event("started", "c", { name: "cloudforge-shop_cloudforge_build" })
     for (const delta of ['{"hcl":', '"resource']) yield event("delta", "c", { delta })
-    await Bun.sleep(250)
+    while (!door.steps().includes("write")) await Bun.sleep(10)
     yield event("delta", "c", { delta: ' x"}' })
   })
   await door.send("add a firewall")
   say.resolve()
-  await Bun.sleep(600)
+  while (door.steps().filter((step) => step === "write").length < 2) await Bun.sleep(10)
   await door.hooks.get("execute.after")!({
     sessionID: "s",
     id: "c",
@@ -87,7 +87,7 @@ test("passes on a build call while the model writes it, in order, and says when 
     status: "completed",
     result: { content: output },
   })
-  await Bun.sleep(50)
+  while (door.steps().filter((step) => step === "write").length < 3) await Bun.sleep(10)
   const written = door.asked.filter((body) => body.step === "write")
   expect(written.map((body) => body.input)).toEqual(['{"hcl":"resource', ' x"}', undefined])
   expect(written[0]).toMatchObject({ call: "c", agent: "CloudForge Agent" })
