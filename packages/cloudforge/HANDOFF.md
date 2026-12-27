@@ -10,7 +10,7 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30 a
 
 - **Look things up with one question.** `cloudforge_explore` returns the Terraform and the pages themselves with their connections. Without a question it is a map for the agent that takes over: what is there, who built what, what waits, what is open. The service makes the index; agents write nothing for it.
 - **Build several architectures** in the open project (`cloudforge_new_architecture`, then `architecture` on the build tools) and write a page about each (`cloudforge_write_page`). They reach only the ones they made and the open one. Agents that a person connected by hand do not have this.
-- **Every change is checked against the whole design**, also live edits and proposals, and with TFLint when the person has it. A mistake is told once.
+- **Every change is checked against the whole design**, also live edits and proposals, and against the values, sizes and limits the providers accept. TFLint runs too when the person has it. A mistake is told once.
 - **A removal is a removal.** A block that a proposal leaves out leaves the file.
 - **Skills and tools can be switched off** by the person. `packages/cloudforge-plugin/choices.ts` reads the choices before each message.
 - **Fewer tokens.** The rules are sent once, and OpenCode's `home_memory` is off.
@@ -28,4 +28,4 @@ On the joined code of 27 December: type checks, and the tests of `cloudforge-con
 ## Next
 
 1. "Build 5 projects and document them" with a real model: does it finish the open points by itself, and what does it cost in tokens?
-2. In progress in another thread: CloudForge's own Terraform checks from the data the clouds publish. TFLint stays an optional extra.
+2. Merge CloudForge's own Terraform checks (cloudforge-backend and cloudforge-code, branch `claude/project-thread-qoejzb`). Only two skills changed here. TFLint stays an optional extra.
