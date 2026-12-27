@@ -1,5 +1,7 @@
 # CloudForge agent engine
 
+Taking over this work? Start with [HANDOFF.md](HANDOFF.md).
+
 `@cloudforge/agent-engine` turns this OpenCode fork into the engine behind CloudForge AI Studio: OpenCode's
 headless server compiled into one executable, `cloudforge-agent.exe`, that CloudForge starts in the background.
 Nothing outside `packages/cloudforge` is changed, so upstream OpenCode merges stay clean.
