@@ -13,6 +13,7 @@ describe("config", () => {
     const config = Engine.config()
     expect(config.update).toBe("disable")
     expect(config.share).toBe("disabled")
+    expect(config.experimental.home_memory).toBe(false)
     expect(config.policies).toContainEqual({ action: "experimental.server.pair", resource: "*", effect: "deny" })
     expect(config.policies).toContainEqual({ action: "provider.use", resource: "opencode", effect: "deny" })
   })

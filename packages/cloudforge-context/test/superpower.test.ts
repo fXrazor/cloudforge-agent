@@ -19,6 +19,9 @@ const service = [
   "cloudforge_list_templates",
   "cloudforge_get_template",
   "cloudforge_search_docs",
+  "cloudforge_explore",
+  "cloudforge_new_architecture",
+  "cloudforge_write_page",
   "cloudforge_build",
   "cloudforge_submit_proposal",
   "cloudforge_apply_change",
@@ -71,6 +74,9 @@ describe("Choosing a workflow", () => {
     ["design a web app with a database on aws", "build-architecture"],
     ["I want to deploy a kubernetes cluster", "build-architecture"],
     ["add a vm and a subnet to this", "build-architecture"],
+    ["build 5 projects and document it", "build-several"],
+    ["create three small web architectures on azure", "build-several"],
+    ["make me a few separate projects to learn from", "build-several"],
     ["how can i improve this architecture", "improve-architecture"],
     ["review my network security", "improve-architecture"],
     ["harden the storage accounts", "improve-architecture"],
@@ -91,6 +97,7 @@ describe("Choosing a workflow", () => {
     "quiz me on this architecture",
     "rename this to web-01",
     "how many resources are there",
+    "what are these 5 projects for",
     "translate this to dutch",
     "thanks",
   ])("takes no workflow for: %s", (task) => {
@@ -178,7 +185,7 @@ describe("A run", () => {
 
   test("describes a skill: what it takes, gives, needs and may use", () => {
     const answer = open().superpower({ about: "live-editing" })
-    expect(answer).toContain("cloudforge-live-editing 1.2.0")
+    expect(answer).toContain("cloudforge-live-editing 1.3.0")
     expect(answer).toContain("cloudforge_live_claim")
     expect(answer).toContain("improve-architecture")
     expect(open().superpower({ about: "nope" })).toContain("There is no skill")

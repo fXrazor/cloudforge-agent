@@ -1,12 +1,12 @@
 ---
 name: cloudforge-project-work
 description: Read and write the project's own documents and work items, the Markdown pages in docs that CloudForge shows as pages, a board and a timeline.
-version: 1.3.0
+version: 1.5.0
 ---
 
 # Project documents and work
 
-The project keeps its documentation and its work as Markdown files in the docs folder. CloudForge shows them in the side panel, as pages, on a board and on a timeline. Read and change them with your ordinary file tools. There is no database: the file is the page.
+The project keeps its documentation and its work as Markdown files in the docs folder. CloudForge shows them in the side panel, as pages, on a board and on a timeline. Read and change them with your ordinary file tools, or with cloudforge_explore and cloudforge_write_page when you have no file tools. There is no database: the file is the page.
 
 ## What a page looks like
 
@@ -40,7 +40,7 @@ Properties of type work: status is one of Backlog, To do, In progress, Done, Can
 
 ## Keep the board true
 
-Look in docs/work before you make an item: the work may be there already. Set the item to In progress when you start on it. Tick a step when it is finished. Set Done with finished: and today's date only when you have checked the result, and say in the page how you checked it. If you stop halfway, leave it In progress and write what is left. Do not give work to a person or set a due date unless the user says so.
+Ask cloudforge_explore for the work with only set to pages, or look in docs/work, before you make an item: the work may be there already. Set the item to In progress when you start on it. Tick a step when it is finished. Set Done with finished: and today's date only when you have checked the result, and say in the page how you checked it. If you stop halfway, leave it In progress and write what is left, with the addresses of the blocks, because the next agent starts from there. Do not give work to a person or set a due date unless the user says so.
 
 ## Change with care
 

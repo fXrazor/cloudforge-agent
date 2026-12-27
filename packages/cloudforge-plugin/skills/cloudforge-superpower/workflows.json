@@ -28,6 +28,7 @@
       "optional": "provider, region, budget, what exists already",
       "outputs": "the list of resources with what contains them, what they need and why they are there",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_brief",
         "cloudforge_search",
         "cloudforge_list_templates",
@@ -43,8 +44,10 @@
       "inputs": "the agreed list of resources; the current source revision",
       "outputs": "one proposal with complete files, or live edits",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_read_architecture_context",
         "cloudforge_explain_resource",
+        "cloudforge_new_architecture",
         "cloudforge_build",
         "cloudforge_submit_proposal",
         "cloudforge_live_status",
@@ -62,6 +65,7 @@
       "inputs": "the change, as a list of blocks",
       "outputs": "small edits, each undoable, and a list of what changed",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_live_status",
         "cloudforge_live_claim",
         "cloudforge_live_read",
@@ -89,6 +93,7 @@
       "inputs": "the area, block or change to check",
       "outputs": "findings with block, file, line and fix",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_review",
         "cloudforge_impact",
         "cloudforge_neighbors",
@@ -102,6 +107,8 @@
       "inputs": "the blocks or the decision to write about",
       "outputs": "pages, a runbook or a decision record, and a flow diagram for a new design",
       "tools": [
+        "cloudforge_explore",
+        "cloudforge_write_page",
         "cloudforge_node",
         "cloudforge_neighbors",
         "cloudforge_canvas",
@@ -116,6 +123,8 @@
       "inputs": "the work or the page, and who asked for it",
       "outputs": "Markdown pages in the docs folder of the project, with their status up to date",
       "tools": [
+        "cloudforge_explore",
+        "cloudforge_write_page",
         "cloudforge_node"
       ],
       "check": "Every page has a type, its links point at files that exist, and no item is Done that was not checked.",
@@ -341,6 +350,64 @@
           ],
           "result": "a flow diagram and the pages that explain the design, unless the user wants none",
           "optional": true
+        }
+      ]
+    },
+    {
+      "id": "build-several",
+      "title": "Build and document several architectures",
+      "words": "",
+      "phrases": [
+        "separate projects",
+        "separate architectures",
+        "several projects",
+        "several architectures",
+        "multiple projects",
+        "multiple architectures"
+      ],
+      "inputs": "what each one is for",
+      "steps": [
+        {
+          "title": "Plan which ones",
+          "skill": "cloudforge-architecture-planning",
+          "sections": [
+            "One architecture or several",
+            "Count what was asked"
+          ],
+          "result": "the name of each, what it is for and its own address range"
+        },
+        {
+          "title": "Make them",
+          "skill": "cloudforge-mcp-workflow",
+          "sections": [
+            "Several architectures"
+          ],
+          "result": "all of them made in one cloudforge_new_architecture call"
+        },
+        {
+          "title": "Build each one",
+          "skill": "cloudforge-mcp-workflow",
+          "also": [
+            "cloudforge-diagram-authoring"
+          ],
+          "result": "one cloudforge_build or cloudforge_project call for each, with its name in architecture"
+        },
+        {
+          "title": "Document each one",
+          "skill": "cloudforge-documentation",
+          "sections": [
+            "Pages that go with a design",
+            "Pages that the next agent finds"
+          ],
+          "result": "a page for each that names its blocks by address"
+        },
+        {
+          "title": "Look at the map",
+          "skill": "cloudforge-mcp-workflow",
+          "sections": [
+            "Ask the index instead of reading files"
+          ],
+          "result": "cloudforge_explore without a query lists nothing that is yours to finish"
         }
       ]
     },

@@ -232,7 +232,8 @@ function makeRoutes(
     Mcp.node.replace(
       Mcp.configured({
         clientInfo: {
-          name: "opencode",
+          // CloudForge's service leaves its rules out for this engine, whose agents already have them.
+          name: options.app?.name === "cloudforge" ? "cloudforge" : "opencode",
           version: options.app?.version ?? "unknown",
         },
       }),

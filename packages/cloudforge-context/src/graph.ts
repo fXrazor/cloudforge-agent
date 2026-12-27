@@ -88,6 +88,8 @@ export interface BuildInput {
   readonly engine?: EngineContext
   /** Folders holding `<skill>/SKILL.md` files. */
   readonly skillDirs?: readonly string[]
+  /** Names of skills the person turned off. They stay installed, and no agent finds them. */
+  readonly skillsOff?: readonly string[]
 }
 
 const ignored = new Set([".git", ".terraform", "node_modules", ".cloudforge"])
@@ -201,7 +203,9 @@ export function build(input: BuildInput): Info {
   })
 
   const types = new Set(terraform.flatMap((node) => (node.type ? [node.type] : [])))
-  const skills = (input.skillDirs ?? []).flatMap((dir) => Skills.load(dir))
+  const skills = (input.skillDirs ?? [])
+    .flatMap((dir) => Skills.load(dir))
+    .filter((skill) => !input.skillsOff?.includes(skill.node.label))
   skills.forEach((skill) => {
     add(skill.node)
     skill.sections.forEach((section) => {
@@ -239,6 +243,7 @@ export function stamp(input: BuildInput) {
     const info = statSync(path.join(input.root, file))
     hash.update(`${file}:${info.size}:${info.mtimeMs}`)
   })
+  hash.update((input.skillsOff ?? []).join())
   ;(input.skillDirs ?? []).forEach((dir) =>
     Skills.files(dir).forEach((file) => {
       const info = statSync(file)

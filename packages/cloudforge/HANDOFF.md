@@ -1,0 +1,31 @@
+# Handoff for cloudforge-agent
+
+Read this first when you take over: Claude, Codex, Antigravity or a person. The handoff of the whole product is `HANDOFF.md` in cloudforge-code, and the reasons behind the design are the numbered decisions in `docs/cloudforge/agent-and-quiz-studio.md` there.
+
+## Where this stands, 27 December 2026, evening
+
+Everything finished is on `dev`, and no pull request is open. Pull requests 30 and 31 came last. They belong with cloudforge-backend 68 to 72 and cloudforge-code 153 to 160: build an installer from all of them. Not in an installer yet.
+
+## What the agents can do now
+
+- **Look things up with one question.** `cloudforge_explore` returns the Terraform and the pages themselves with their connections. Without a question it is a map for the agent that takes over: what is there, who built what, what waits, what is open. The service makes the index; agents write nothing for it.
+- **Build several architectures** in the open project (`cloudforge_new_architecture`, then `architecture` on the build tools) and write a page about each (`cloudforge_write_page`). They reach only the ones they made and the open one. Agents that a person connected by hand do not have this.
+- **Every change is checked against the whole design**, also live edits and proposals, and with TFLint when the person has it. A mistake is told once.
+- **A removal is a removal.** A block that a proposal leaves out leaves the file.
+- **Skills and tools can be switched off** by the person. `packages/cloudforge-plugin/choices.ts` reads the choices before each message.
+- **Fewer tokens.** The rules are sent once, and OpenCode's `home_memory` is off.
+
+## Where to change what
+
+- The rules every agent works by are the list `rules` in `packages/cloudforge-plugin/choices.ts`, no longer one text in `index.ts`. A rule with `needs` goes away with its tool.
+- A new tool of the service also needs a line in `TOOL_GROUPS` in `extensions/cloudforge/src/aiStudio/agentParts.ts` of cloudforge-code. Otherwise the settings show it under "Other tools".
+- `packages/cloudforge-context/src/canvas-abilities.json` is made by `pnpm abilities` in cloudforge-code. Do not edit it by hand.
+
+## Checked and not checked
+
+On the joined code of 27 December: type checks, and the tests of `cloudforge-context` (58), `cloudforge-plugin` (18) and `cloudforge` (20) pass. Not tried: Windows, and a real model with the new tools.
+
+## Next
+
+1. "Build 5 projects and document them" with a real model: does it finish the open points by itself, and what does it cost in tokens?
+2. In progress in another thread: CloudForge's own Terraform checks from the data the clouds publish. TFLint stays an optional extra.
