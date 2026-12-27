@@ -182,6 +182,9 @@ describe("what the person turned off", () => {
       expect(choices(file)).toEqual({ skillsOff: [], toolsOff: [] })
       expect(grounding([])).toContain("cloudforge_superpower")
       expect(grounding(["cloudforge_superpower"])).not.toContain("cloudforge_superpower")
+      // An agent asks for a key and never makes a secret itself.
+      expect(grounding([])).toContain("never use tls_private_key or random_password")
+      expect(grounding(["cloudforge_ssh_key"])).not.toContain("cloudforge_ssh_key")
     }),
   )
 })

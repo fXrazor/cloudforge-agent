@@ -12,7 +12,7 @@ Check an architecture or a change with CloudForge's own rules, and read validate
 
 Run cloudforge_review, on one area or block when the task is about that. Its findings are facts; put the highest severity first and name the block, file and line. Your own ideas come after them, marked as suggestions. No finding means saying so.
 
-When the person set up TFLint, CloudForge runs it on every change by itself. A finding that ends in "(TFLint: rule)" is about a value: it does not exist in that cloud, or is out of date. Its lists can be older than the cloud, so when official documentation shows that the value is right, keep it and say so.
+CloudForge checks every change by itself against what the providers accept: option values, machine sizes, limits, lengths, ARNs and address ranges. When the person set up TFLint, it runs too. A finding that ends in "(TFLint: rule)" is about a value: it does not exist in that cloud, or is out of date. Both lists can be older than the cloud, so when official documentation shows that the value is right, keep it and say so.
 
 ## See what a change touches
 
