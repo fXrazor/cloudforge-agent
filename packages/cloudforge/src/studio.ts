@@ -141,6 +141,23 @@ export interface Question {
   readonly multiple: boolean
 }
 
+export interface Part {
+  readonly name: string
+  readonly tokens: number
+}
+
+export interface Breakdown {
+  readonly used: number
+  /** Whether the model counted `used` itself. */
+  readonly measured: boolean
+  readonly limit: number
+  /** Where the engine sums up the start of the chat by itself. */
+  readonly full: number
+  readonly rules: readonly Part[]
+  readonly tools: readonly Part[]
+  readonly talk: readonly { readonly id: string; readonly tokens: number; readonly items: readonly Part[] }[]
+}
+
 type Message = Awaited<ReturnType<ReturnType<typeof OpenCode.make>["message"]["list"]>>["data"][number]
 
 export function connect(engine: Pick<Engine.Running, "url" | "headers">, directory: string) {
@@ -375,6 +392,28 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       // What the model wrote last is read again with the next message.
       const used = window.measured ? window.measured + window.lastOutput : estimatedTotal
       return { used, limit: window.limit, full: window.compactionTrigger ?? window.limit }
+    },
+
+    /**
+     * What one message of this chat consists of, for the agent settings: the rules, each tool's description, and what the
+     * conversation holds. The engine estimates each part; `used` is what the model itself counted, when it did.
+     */
+    async breakdown(sessionID: string): Promise<Breakdown> {
+      const usage = await client.experimental.session.contextUsage({ sessionID, topItems: 50 })
+      const { window, prompt, buckets } = usage
+      const part = (item: { readonly label: string; readonly tokens: number }) => ({
+        name: item.label,
+        tokens: item.tokens,
+      })
+      return {
+        used: window.measured ? window.measured + window.lastOutput : usage.estimatedTotal,
+        measured: window.measured > 0,
+        limit: window.limit,
+        full: window.compactionTrigger ?? window.limit,
+        rules: prompt.system.map(part),
+        tools: prompt.tools.map(part),
+        talk: buckets.map((bucket) => ({ id: bucket.id, tokens: bucket.tokens, items: bucket.items.map(part) })),
+      }
     },
 
     /** Sums up the chat so far, so that there is room again. */

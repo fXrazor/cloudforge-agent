@@ -47,6 +47,10 @@ export function config(extras: Extras = {}) {
     update: "disable" as const,
     share: "disabled" as const,
     automations: false,
+    // Parts of OpenCode that a "dev" build turns on by itself and CloudForge does not offer. home_memory is a folder
+    // every agent may write in, 420 tokens in every message, and once a day a run nobody asked for that sends the
+    // conversations of all projects to a model.
+    experimental: { home_memory: false, console_watches: false, machines: false, sqlite_fts: false },
     policies: [
       ...(extras.noTools ? [{ action: "tool.use" as const, resource: "*", effect: "deny" as const }] : []),
       ...blockedShell.map((command) => ({

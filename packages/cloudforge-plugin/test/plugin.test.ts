@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { Agent } from "@opencode/core/agent"
+import { Permission } from "@opencode/core/permission"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHost } from "@opencode/core/plugin/host"
 import { PluginPromise } from "@opencode/core/plugin/promise"
@@ -13,6 +14,7 @@ import { Effect } from "effect"
 import { testEffect } from "../../core/test/lib/effect"
 import { PluginTestLayer } from "../../core/test/plugin/fixture"
 import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
+import { choices, grounding } from "../choices"
 import CloudForge, { guard, scoped } from "../index"
 import { load as ownAgents, parse } from "../own-agents"
 import { asPart, problem, read, task, type ProjectInput } from "../project"
@@ -134,6 +136,52 @@ describe("guard", () => {
       const read = evaluation("read", ["/work/main.tf"])
       guard(read)
       expect(read.effect).toBe("allow")
+    }),
+  )
+})
+
+describe("what the person turned off", () => {
+  it.live("takes a tool and its rule from every agent and hides a skill, also after a change", () =>
+    Effect.gen(function* () {
+      const choicesFile = path.join(mkdtempSync(path.join(tmpdir(), "cf-plugin-choices-")), "choices.json")
+      const choose = (value: object) => writeFileSync(choicesFile, JSON.stringify(value))
+      choose({ toolsOff: ["cloudforge_comment", "../x"], skillsOff: ["cloudforge-topology-azure-hub-spoke"] })
+      expect(choices(choicesFile).toolsOff).toEqual(["cloudforge_comment"])
+      yield* load({ choicesFile })
+      const agents = yield* Agent.Service
+      const tools = yield* Tool.Service
+      const has = Effect.fnUntraced(function* (id: string, tool: string) {
+        const agent = (yield* agents.get(Agent.ID.make(id)))!
+        const snapshot = yield* tools.snapshot(
+          Permission.Policy.fromRules(agent.permissions, [
+            // As in the config of CloudForge: every tool by its own name.
+            { action: "execute", resource: "*", effect: "deny" },
+          ]),
+        )
+        return snapshot.definitions.some((item) => item.name === tool)
+      })
+      for (const id of ["architect", "reviewer"]) {
+        expect(yield* has(id, "cloudforge_comment")).toBe(false)
+        expect(yield* has(id, "cloudforge_comments")).toBe(true)
+      }
+      const architect = yield* agents.get(Agent.ID.make("architect"))
+      expect(String(architect?.instructions)).not.toContain("pin it there with cloudforge_comment")
+      const snapshot = yield* tools.snapshot()
+      const hub = () => call(snapshot, "cloudforge_skill", { query: "hub spoke peering" })
+      expect(yield* hub()).not.toContain("cloudforge-topology-azure-hub-spoke")
+      choose({ toolsOff: [], skillsOff: [] })
+      expect(yield* hub()).toContain("cloudforge-topology-azure-hub-spoke")
+    }),
+  )
+
+  it.live("turns nothing off when the file is missing or damaged", () =>
+    Effect.sync(() => {
+      const file = path.join(mkdtempSync(path.join(tmpdir(), "cf-plugin-choices-")), "choices.json")
+      expect(choices(file)).toEqual({ skillsOff: [], toolsOff: [] })
+      writeFileSync(file, "{")
+      expect(choices(file)).toEqual({ skillsOff: [], toolsOff: [] })
+      expect(grounding([])).toContain("cloudforge_superpower")
+      expect(grounding(["cloudforge_superpower"])).not.toContain("cloudforge_superpower")
     }),
   )
 })

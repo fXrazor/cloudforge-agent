@@ -10,7 +10,9 @@ import { Rules } from "./rules.js"
 import { Search } from "./search.js"
 import { Superpower } from "./superpower.js"
 
-export interface Options extends Graph.BuildInput {
+export interface Options extends Omit<Graph.BuildInput, "skillsOff"> {
+  /** The skills that are off now. Asked for each time, so a switch works in the middle of a conversation. */
+  readonly skillsOff?: () => readonly string[]
   /** Where the graph JSON is kept between runs. Without it the graph lives in memory only. */
   readonly cache?: string
   /** Reads the engine context again on refresh, so the graph follows Studio edits. */
@@ -479,8 +481,9 @@ export function open(options: Options) {
 export type Instance = ReturnType<typeof open>
 
 function withEngine(options: Options): Graph.BuildInput {
-  if (!options.engineFile || !existsSync(options.engineFile)) return options
-  return { ...options, engine: JSON.parse(readFileSync(options.engineFile, "utf8")) as Graph.EngineContext }
+  const input = { ...options, skillsOff: options.skillsOff?.() }
+  if (!options.engineFile || !existsSync(options.engineFile)) return input
+  return { ...input, engine: JSON.parse(readFileSync(options.engineFile, "utf8")) as Graph.EngineContext }
 }
 
 function load(options: Options) {
