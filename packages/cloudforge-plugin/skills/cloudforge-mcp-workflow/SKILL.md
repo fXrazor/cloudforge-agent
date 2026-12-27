@@ -17,13 +17,15 @@ For a large known design, such as a hub and spoke, start from the whole design i
 
 Use a secret by reference: a sensitive variable, a key vault, or the name of a stored secret (`secret_name` in a container app). Never pass a password as a plain environment variable.
 
+Problems can also come from the design itself: address ranges that overlap, also with a file you did not touch, a name the cloud refuses, or from TFLint, a machine size that does not exist. Correct them. Each is told once: the same blocks sent again are taken, with a warning, so do that only when it is meant to be like that.
+
 ## Look something up only when it is in doubt
 
 cloudforge_explain_resource shows the arguments of one resource type. cloudforge_list_templates and cloudforge_get_template help when the user asks for a template or a lab. cloudforge_read_architecture_context gives the whole architecture when the message does not hold what you need.
 
 ## Complete files
 
-Use cloudforge_submit_proposal with the exact baseSourceRevision only to rewrite whole files, such as provider settings or a backend.
+Use cloudforge_submit_proposal with the exact baseSourceRevision only to rewrite whole files, such as provider settings or a backend. An answer with stored = false lists mistakes in the design: nothing was kept, so correct the files and submit them again.
 
 ## Never write files directly
 
