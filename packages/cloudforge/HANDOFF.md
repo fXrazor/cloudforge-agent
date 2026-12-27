@@ -4,7 +4,7 @@ Read this first when you take over: Claude, Codex, Antigravity or a person. The 
 
 ## Where this stands, 27 December 2026, evening
 
-Everything finished is on `dev`, and no pull request is open. Pull requests 30 and 31 came last. They belong with cloudforge-backend 68 to 71 and cloudforge-code 153 to 159: build an installer from all of them. Not in an installer yet.
+Everything finished is on `dev`, and no pull request is open. Pull requests 30 and 31 came last. They belong with cloudforge-backend 68 to 72 and cloudforge-code 153 to 160: build an installer from all of them. Not in an installer yet.
 
 ## What the agents can do now
 
