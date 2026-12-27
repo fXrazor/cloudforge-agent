@@ -4,7 +4,7 @@ Read this first when you take over: Claude, Codex, Antigravity or a person. The 
 
 ## Where this stands, 27 December 2026, evening
 
-Everything finished is on `dev`, and no pull request is open. Pull requests 30, 31, 33 and 34 came last. They belong with cloudforge-backend 68 to 75 and cloudforge-code 153 to 164: build an installer from all of them. Not in an installer yet.
+Everything finished is on `dev`, and no pull request is open. Pull requests 30, 31, 33, 34 and 36 came last. They belong with cloudforge-backend 68 to 77 and cloudforge-code 153 to 168: build an installer from all of them. Not in an installer yet.
 
 ## What the agents can do now
 
@@ -12,6 +12,7 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30, 
 - **Build several architectures** in the open project (`cloudforge_new_architecture`, then `architecture` on the build tools) and write a page about each (`cloudforge_write_page`). They reach only the ones they made and the open one. Agents that a person connected by hand do not have this.
 - **Get an SSH key without its private half** (`cloudforge_ssh_key`, from cloudforge-backend `own_projects.rs`). The rule in `choices.ts` also says how a password is asked for: a sensitive variable that the person fills with Generate password. `tls_private_key` and `random_password` are never used.
 - **Every change is checked against the whole design**, also live edits and proposals, and against the values, sizes and limits the providers accept. TFLint runs too when the person has it. A mistake is told once.
+- **OpenTofu's or Terraform's own validate runs on every change** (cloudforge-backend 77). The answer of a build or an edit has a sentence `validate` about it. `cloudforge_get_guide` now starts with what an agent can build with, and `cloudforge_explain_resource` brings a working example and ready blocks for every type in the library. The skills `cloudforge-validation` and `cloudforge-mcp-workflow` say so.
 - **A removal is a removal.** A block that a proposal leaves out leaves the file.
 - **Skills and tools can be switched off** by the person. `packages/cloudforge-plugin/choices.ts` reads the choices before each message.
 - **Fewer tokens.** The rules are sent once, and OpenCode's `home_memory` is off.
