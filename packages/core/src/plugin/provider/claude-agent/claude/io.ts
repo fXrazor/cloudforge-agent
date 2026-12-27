@@ -7,6 +7,7 @@ import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
 import { which } from "../../../../util/which.js"
 import { ClaudeFork } from "./fork.js"
+import { ClaudeOwnSignIn } from "./own-sign-in.js"
 import { ClaudeSDK } from "./sdk.js"
 
 // Everything that reaches outside opencode. Tests swap it for a fake `claude`.
@@ -16,6 +17,8 @@ export interface Interface {
   readonly which: () => string | undefined
   // Before our isolation settings
   readonly env: () => Record<string, string | undefined>
+  // The sign-in in Claude Code's own settings. Without it only its login and the environment count.
+  readonly signIn?: (configDir: string | undefined) => ClaudeOwnSignIn.SignIn
   readonly sessionExists: (sessionID: string, configDir?: string) => Promise<boolean>
   readonly fork: (sessionID: string, messageID: string, configDir?: string) => Promise<ClaudeFork.Result | undefined>
   readonly remove: (sessionID: string, configDir?: string) => Promise<void>
@@ -26,6 +29,7 @@ export interface Interface {
 export const real: Interface = {
   which: () => process.env.OPENCODE_CLAUDE_PATH || which("claude") || undefined,
   env: () => process.env,
+  signIn: ClaudeOwnSignIn.read,
   sessionExists: async (sessionID, configDir) => {
     if (configDir) {
       // Look for the transcript the way the SDK does. Loading the SDK in a worker for this would slow every resume.

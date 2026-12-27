@@ -7,7 +7,8 @@ CloudForge's OpenCode plugin, loaded by `@cloudforge/agent-engine` through the `
   session.
 - Adds the Architect, Troubleshooter and Teach agents and the Reviewer and Builder subagents. They cannot edit files. OpenCode's own agents keep
   their behaviour and get the same grounding rules: facts come from the graph, say when something is not there,
-  Terraform changes go through CloudForge proposals.
+  Terraform changes go through CloudForge proposals. A change that takes nothing out lands by itself; for one that does, the
+  agent asks in the chat and calls `cloudforge_apply_change` after a yes.
 - Denies every direct edit of `.tf`, `.tfvars`, `.tfstate` and `.tf.json` files, for every agent, through the
   `permission.evaluate` hook. Applying stays blocked by the engine's shell policies.
 - Ships CloudForge's skills in `skills/`, searched section by section rather than loaded whole. Eight of them

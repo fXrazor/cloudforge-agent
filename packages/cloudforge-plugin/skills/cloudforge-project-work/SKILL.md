@@ -14,7 +14,7 @@ A page starts with properties between two lines of three dashes, then Markdown. 
 
 ## What the text can hold
 
-Ordinary Markdown, and four things more. Side by side: <!-- columns 2 1 --> on its own line, then <!-- column --> before each part, then <!-- /columns -->; two to four parts, and the numbers are the widths and may be left out. A formula: $E = mc^2$ in a line, or a code block with the language math. A diagram: a code block with the language mermaid. Another page shown in this one: ![[Hub and spoke network]] alone on a line, or ![[Hub and spoke network#Addresses]] for one section. Use them where they help the reader, and keep those marks when you change a page that has them.
+Ordinary Markdown, and six things more. Side by side: <!-- columns 2 1 --> on its own line, then <!-- column --> before each part, then <!-- /columns -->; two to four parts, and the numbers are the widths and may be left out. A formula: $E = mc^2$ in a line, or a code block with the language math. A diagram: a code block with the language mermaid. Another page shown in this one: ![[Hub and spoke network]] alone on a line, or ![[Hub and spoke network#Addresses]] for one section. Blocks that belong together: <!-- group --> on its own line before them and <!-- /group --> after them. Colour: <span class="teal">letters</span> or <mark class="amber">background</mark>, with grey, rose, pink, fuchsia, purple, violet, indigo, blue, sky, cyan, teal, emerald, green, lime, yellow, amber, orange or red. Use them where they help the reader, and keep those marks when you change a page that has them.
 
 ## Pages and architectures
 

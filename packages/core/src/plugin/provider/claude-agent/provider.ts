@@ -75,7 +75,8 @@ export const register = Effect.fn("ClaudeProvider.register")(function* (
         // A live switch only measures one window. Its process's startup list may already be stale.
         const next = { priceSource: previous.priceSource, models: previous.models }
         if (state.type === "ready") {
-          const baseURL = (yield* connection(ctx)).ANTHROPIC_BASE_URL ?? io.env().ANTHROPIC_BASE_URL
+          const env = { ...io.env(), ...(yield* connection(ctx)) }
+          const baseURL = io.signIn?.(state.configDir ?? env.CLAUDE_CONFIG_DIR).env.ANTHROPIC_BASE_URL ?? env.ANTHROPIC_BASE_URL
           next.priceSource = priceSource(state.probe.account, baseURL)
           next.models = fromClaude(state.probe.models, previous.models)
         }
