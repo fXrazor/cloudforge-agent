@@ -12,6 +12,8 @@ Check an architecture or a change with CloudForge's own rules, and read validate
 
 Run cloudforge_review, on one area or block when the task is about that. Its findings are facts; put the highest severity first and name the block, file and line. Your own ideas come after them, marked as suggestions. No finding means saying so.
 
+When the person set up TFLint, CloudForge runs it on every change by itself. A finding that ends in "(TFLint: rule)" is about a value: it does not exist in that cloud, or is out of date. Its lists can be older than the cloud, so when official documentation shows that the value is right, keep it and say so.
+
 ## See what a change touches
 
 Before changing or removing a block, run cloudforge_impact on it and say what depends on it. If more than one area is affected, make the change in steps.

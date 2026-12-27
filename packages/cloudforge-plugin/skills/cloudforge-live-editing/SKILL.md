@@ -22,7 +22,7 @@ cloudforge_live_canvas changes the drawing and never Terraform. Use op "look" fi
 
 ## When an edit is refused
 
-"Changed since you read it" means someone else, a person or an agent, was there: read it again and decide whether your change still makes sense. "Claimed" means leave it: do other work or tell the user. Never write the same thing under another name to get around it.
+"Changed since you read it" means someone else, a person or an agent, was there: read it again and decide whether your change still makes sense. "Claimed" means leave it: do other work or tell the user. Never write the same thing under another name to get around it. "The checks found mistakes in the design" means that nothing was written: correct what it lists. It says each mistake once and takes the same edits the second time, with a warning.
 
 ## Hand over
 
