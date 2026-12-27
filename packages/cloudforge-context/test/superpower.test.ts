@@ -178,7 +178,7 @@ describe("A run", () => {
 
   test("describes a skill: what it takes, gives, needs and may use", () => {
     const answer = open().superpower({ about: "live-editing" })
-    expect(answer).toContain("cloudforge-live-editing 1.2.0")
+    expect(answer).toContain("cloudforge-live-editing 1.3.0")
     expect(answer).toContain("cloudforge_live_claim")
     expect(answer).toContain("improve-architecture")
     expect(open().superpower({ about: "nope" })).toContain("There is no skill")
