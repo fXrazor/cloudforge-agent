@@ -457,6 +457,24 @@
       "byHand": "Select several and use Align"
     },
     {
+      "id": "ability:lay_out",
+      "kind": "ability",
+      "label": "Lay out by what uses what",
+      "about": "Puts resources in columns, what is used to the left of what uses it, with room for their names. For one container it lays out everything in it, fits its box and moves its neighbours aside. For several elements it arranges those and leaves the inside of each alone. Locked elements stay.",
+      "words": "arrange layout auto order organise clean up tidy neat overlap messy columns dependency",
+      "input": {
+        "on": {
+          "about": "One container, or several elements that stand in the same place",
+          "type": "elements"
+        }
+      },
+      "example": {
+        "do": "lay_out",
+        "on": "vnet-production"
+      },
+      "byHand": "Right-click, then Arrange, Lay out by connections"
+    },
+    {
       "id": "ability:duplicate",
       "kind": "ability",
       "label": "Duplicate",
@@ -2601,6 +2619,26 @@
       "source": "ability:align",
       "target": "element:mind",
       "relation": "works on"
+    },
+    {
+      "source": "ability:lay_out",
+      "target": "element:container",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lay_out",
+      "target": "element:resource",
+      "relation": "works on"
+    },
+    {
+      "source": "ability:lay_out",
+      "target": "ability:align",
+      "relation": "often followed by"
+    },
+    {
+      "source": "ability:lay_out",
+      "target": "ability:move",
+      "relation": "often followed by"
     },
     {
       "source": "ability:duplicate",

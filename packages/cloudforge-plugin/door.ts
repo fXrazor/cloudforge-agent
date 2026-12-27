@@ -29,6 +29,15 @@ export function design(root: string): string | undefined {
   return all && all.length <= maxDesign ? all : undefined
 }
 
+type Quantities = Readonly<Record<string, number>>
+
+/** The numbers CloudForge read in a message, such as five machines. */
+export function numbers(value: unknown): Quantities | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return
+  const found = Object.entries(value).filter(([, many]) => Number.isInteger(many) && (many as number) > 0)
+  return found.length ? Object.fromEntries(found) : undefined
+}
+
 /** The text a tool answered with. */
 export function said(content: unknown): string {
   if (typeof content === "string") return content
@@ -46,7 +55,7 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
   const waiting = new Map<string, string>()
   const working = new Map<
     string,
-    { readonly text: string; readonly tool: string; readonly agent: string; own: boolean }
+    { readonly text: string; readonly tool: string; readonly agent: string; own: boolean; quantities?: Quantities }
   >()
   const shown = new Map<string, string>()
   const informed = new Set<string>()
@@ -102,7 +111,7 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
 
     const status = tools.find((tool) => tool.id === build.id.replace(buildTool, "cloudforge_live_status"))
     const room = status ? await run(status, { name: nameOf(agent) ?? agent }).catch(() => "") : ""
-    const job = {
+    const job: { text: string; tool: string; agent: string; own: boolean; quantities?: Quantities } = {
       text,
       tool: build.id,
       agent: ownName(room) ?? "CloudForge Agent",
@@ -133,6 +142,7 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
       }
     }
     if (!answer.change) return
+    working.get(sessionID)!.quantities = numbers(answer.quantities)
     const now = design(root)
     const known = now === undefined || shown.get(sessionID) === now
     if (now !== undefined) shown.set(sessionID, now)
@@ -155,6 +165,14 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
     const info = (await ctx.model.list()).data.find((model) => model.providerID === providerID && model.id === id)
     const low = info?.variants.find((variant) => variant.id === "low")
     if (low) event.model = { ...event.model, variant: low.id as typeof event.model.variant }
+  })
+
+  // "5 vms" and a build of one. CloudForge checks a build against the numbers, so they go along when the model forgot them.
+  await ctx.tool.hook("execute.before", (event) => {
+    const quantities = buildTool.test(event.tool) ? working.get(event.sessionID)?.quantities : undefined
+    const input = event.input as Record<string, unknown>
+    if (!quantities || !input || typeof input !== "object" || input.quantities || input.part) return
+    event.input = { ...input, quantities }
   })
 
   // The canvas draws each block when its text is complete, whichever provider the model comes from.

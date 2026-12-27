@@ -1,20 +1,41 @@
 ---
 name: cloudforge-visual-layout
-description: Structure multi-file Terraform architectures so CloudForge's Visual canvas, Technical Graph, and focused three-way saves stay clean and fast.
+description: Make a design that reads well on the canvas. What goes in which box, which way it reads, which lines to draw, and how to check it.
+version: 2.0.0
 ---
 
 # Visual layout
 
-Structure multi-file Terraform architectures so CloudForge's Visual canvas, Technical Graph, and focused three-way saves stay clean and fast.
+Make a design that reads well on the canvas. What goes in which box, which way it reads, which lines to draw, and how to check it.
 
-## Partition non-trivial architectures by responsibility
+## CloudForge places, you decide what belongs where
 
-Partition non-trivial architectures by responsibility (versions.tf, variables.tf, network.tf, security.tf, compute.tf, data.tf, outputs.tf) so CloudForge's file links and focused save diffs stay compact.
+A new resource gets its place by itself, in the box that its references put it in. A machine lies in the subnet of its network card, a subnet in its network, a network in its resource group. So the way to a good drawing is a good design: write real references (azurerm_subnet.app.id) and never a name or an id as text, or the resource ends up beside the box instead of in it. Never write to .cloudforge/canvas.json. Studio keeps that file, and it follows by itself.
 
-## Use descriptive
+## Several of the same
 
-Use descriptive, stable Terraform labels (hub, spoke_app, private_app) so resource addresses read cleanly in Visual cards, Technical Graph WhyPanel, and Terraform state summaries.
+A block with count or for_each is drawn as that many icons, each with the name it gets in the cloud, and a tag such as ×5. Give every copy its own name with count.index or each.key, or the drawing shows five times the same name and the cloud refuses the second. Use count for copies that are all alike, and for_each with telling keys (web, api, jobs) when they differ. Five machines need five network cards; one load balancer in front of them needs one association for each card.
 
-## Include short single-line comments above key blocks explaining
+## Boxes
 
-Include short single-line comments above key blocks explaining design intent; CloudForge's focused three-way merge preserves all comments and formatting across canvas edits.
+One tier, one subnet: web, application, data, management. Each thing lies in one box. Put what several tiers share (logs, key vault, registry, DNS) in the resource group beside the network, not in a subnet it is not deployed into. A service without a private endpoint does not lie in the network, so do not draw it there; with one, the endpoint lies in the subnet and the service stays outside. Keep boxes to three or four levels. A box with more than about twelve things in it is usually two tiers.
+
+## Direction
+
+The canvas reads from left to right: what is used stands left of what uses it. lay_out keeps to that. Do not mix directions on one canvas.
+
+## Lines
+
+Terraform references are drawn already, so do not draw them again. Draw a line only for traffic or a step that Terraform does not show. Point it from the caller to what it calls, with one arrow head, and label it with what goes over it: HTTPS 443, SQL 1433, publishes orders. That something lies in a box says that it belongs there and needs no line.
+
+## Notes, frames and colour
+
+Use a frame for something the boxes cannot show, such as a trust boundary, a region pair or a phase. Use a note for one decision or one open question, close to what it is about. When colours mean something, add a small legend, and never let colour alone carry the meaning. Steps of a request belong in a flow diagram beside the design and not as twenty numbered lines on it.
+
+## Check it
+
+After a new design or a larger change, call cloudforge_live_canvas with op look, once. Its layout lists what lies on something else, sticks out of its box, covers a title or lies under a line, and gives for each the edit that fixes it. Send those edits in one call. lay_out on one container puts everything in it in columns and moves its neighbours aside; on several elements it arranges those and leaves the inside of each alone. Use it on what you added or what the person asked for. What the person arranged stays where it is.
+
+## Files and names
+
+Split a large architecture by responsibility: network.tf, security.tf, compute.tf, data.tf, variables.tf, outputs.tf. Use stable Terraform names that tell what a block is for (hub, spoke_app, private_app). A short comment above a block says why it is there.

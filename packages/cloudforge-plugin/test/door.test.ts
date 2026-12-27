@@ -156,3 +156,21 @@ test("leaves CloudForge's own models, helpers and a closed CloudForge alone", as
   expect([own.steps(), helper.steps()]).toEqual([["begin"], []])
   await Promise.all([own.stop(), helper.stop()])
 })
+
+test("sends the numbers in a message along when the model forgets them", async () => {
+  const door = await open({ plan: { change: true, facts: "f", quantities: { machine: 5, odd: "x" } } })
+  await door.send("add 5 vms behind a load balancer")
+  const before = async (input: object, tool = "cloudforge-shop_cloudforge_build", sessionID = "s") => {
+    const event = { sessionID, tool, input }
+    await door.hooks.get("execute.before")!(event)
+    return event.input
+  }
+  expect(await before({ title: "VMs", hcl: "x" })).toEqual({ title: "VMs", hcl: "x", quantities: { machine: 5 } })
+  const own = { title: "VMs", quantities: { machine: 4 } }
+  expect(await before(own)).toBe(own)
+  expect(await before({ part: "network" })).toEqual({ part: "network" })
+  expect(await before({ query: "vm" }, "cloudforge_recall")).toEqual({ query: "vm" })
+  expect(await before({ title: "x" }, undefined, "other")).toEqual({ title: "x" })
+  await door.send("add a key vault")
+  door.stop()
+})
