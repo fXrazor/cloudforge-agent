@@ -29,11 +29,11 @@ An architecture that was there already is not yours to change from here: the use
 
 To find or understand something in the project, ask cloudforge_explore one question: words, an address, a page title, or lines such as main.tf:20-40. The answer has the Terraform and the pages themselves, what they are connected to and what a change reaches, always as the files are now. Do not read the same files again afterwards. Without a query it is a map of what is there, who built it, what waits for the user and what is not finished. Start with that when you take over work.
 
-Problems can also come from the design itself: address ranges that overlap, also with a file you did not touch, a name the cloud refuses, or from TFLint, a machine size that does not exist. Correct them. Each is told once: the same blocks sent again are taken, with a warning, so do that only when it is meant to be like that.
+Problems can also come from the design itself: address ranges that overlap, also with a file you did not touch, a name the cloud refuses, a machine size that does not exist, or what OpenTofu's own validate says, such as text where a list is needed. Correct them. Each is told once: the same blocks sent again are taken, with a warning, so do that only when it is meant to be like that.
 
 ## Look something up only when it is in doubt
 
-cloudforge_explain_resource shows the arguments of one resource type. cloudforge_list_templates and cloudforge_get_template help when the user asks for a template or a lab. cloudforge_read_architecture_context gives the whole architecture when the message does not hold what you need.
+cloudforge_explain_resource shows one resource type: its arguments, name rules, a working example, blocks that are ready for `use`, and what stands beside it in real designs. cloudforge_get_guide says what you can build with, which types have a ready block, what is checked and what only the user can do. cloudforge_list_templates and cloudforge_get_template help when the user asks for a template or a lab. cloudforge_read_architecture_context gives the whole architecture when the message does not hold what you need.
 
 ## Complete files
 
