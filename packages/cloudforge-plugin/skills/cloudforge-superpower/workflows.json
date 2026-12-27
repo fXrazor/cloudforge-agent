@@ -141,12 +141,15 @@
       "check": "Children refer to their container by reference, not by name."
     },
     "cloudforge-visual-layout": {
-      "inputs": "the resources of the design",
-      "outputs": "files by responsibility and stable names",
+      "inputs": "the design on the canvas",
+      "outputs": "a drawing without overlaps, in which everything lies in the box it belongs to",
       "tools": [
-        "cloudforge_search"
+        "cloudforge_search",
+        "cloudforge_live_status",
+        "cloudforge_live_canvas"
       ],
-      "check": "No block address changes that did not have to."
+      "check": "layout in op look says that nothing is hard to read, and nothing the user placed was moved without being asked.",
+      "fails": "Live editing is off: say which boxes are crowded and that Lay out by connections in the right-click menu puts them right."
     },
     "cloudforge-topology-azure-hub-spoke": {
       "providers": [
@@ -289,9 +292,11 @@
           "sections": [
             "Ask what decides the design",
             "Write the parts list first",
+            "Count what was asked",
+            "What goes with what",
             "What contains what"
           ],
-          "result": "the list of resources, shown to the user",
+          "result": "the list of resources with their numbers, shown to the user",
           "waits": true
         },
         {
@@ -316,6 +321,16 @@
             "Read a result"
           ],
           "result": "findings of high severity fixed or named"
+        },
+        {
+          "title": "Check the layout",
+          "skill": "cloudforge-visual-layout",
+          "sections": [
+            "Check it",
+            "Lines"
+          ],
+          "result": "nothing on the drawing overlaps or sticks out of its box",
+          "optional": true
         },
         {
           "title": "Draw and explain it",

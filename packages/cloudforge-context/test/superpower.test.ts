@@ -112,12 +112,12 @@ describe("A run", () => {
     const context = open()
     const seen = new Set<string>()
     const first = context.superpower({ task: "build me a hub and spoke network in azure" }, seen)
-    expect(first).toContain("Step 1 of 5: Plan the parts")
+    expect(first).toContain("Step 1 of 6: Plan the parts")
     expect(first).toContain("Write the parts list first")
     expect(first).not.toContain("RFC 1918")
     expect(first).toContain("stop and wait for the user")
     const second = context.superpower({ outcome: "done", note: "a hub and two spokes" }, seen)
-    expect(second).toContain("Step 2 of 5")
+    expect(second).toContain("Step 2 of 6")
     expect(second).toContain("RFC 1918")
     expect(second).not.toContain("aws_vpc")
     expect(context.superpower({}, seen)).toContain("Plan the parts: done. a hub and two spokes")
@@ -178,7 +178,7 @@ describe("A run", () => {
 
   test("describes a skill: what it takes, gives, needs and may use", () => {
     const answer = open().superpower({ about: "live-editing" })
-    expect(answer).toContain("cloudforge-live-editing 1.1.0")
+    expect(answer).toContain("cloudforge-live-editing 1.2.0")
     expect(answer).toContain("cloudforge_live_claim")
     expect(answer).toContain("improve-architecture")
     expect(open().superpower({ about: "nope" })).toContain("There is no skill")

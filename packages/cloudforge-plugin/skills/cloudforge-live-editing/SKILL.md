@@ -1,7 +1,7 @@
 ---
 name: cloudforge-live-editing
 description: Work on one architecture with several agents at once, without overwriting each other.
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Live editing
@@ -18,7 +18,7 @@ Claim only the blocks you will change now, read them again with cloudforge_live_
 
 ## Work on the drawing
 
-cloudforge_live_canvas changes the drawing and never Terraform. Use op "look" first: it says where everything stands and who holds it. Use op "how" with a few words to find the right edit and its inputs. Then send op "edit" with a short note: the edits of one call are one step for the person, and elements glide to their place while they watch. Keep things where the person put them unless asked to tidy, leave room for labels, and put new resources beside what they belong to. Use notes, frames and a Kanban board to show a plan, not to repeat what the drawing already says.
+cloudforge_live_canvas changes the drawing and never Terraform. Use op "look" first: it says where everything stands and who holds it. Its layout lists what is hard to read, each with the edit that fixes it. Use op "how" with a few words to find the right edit and its inputs. Then send op "edit" with a short note: the edits of one call are one step for the person, and elements glide to their place while they watch. Keep things where the person put them unless asked to tidy, and then use lay_out on the box it is about. New resources get their place by themselves. An answer that lists a layout says what your edit made worse: put it right with one more edit. Use notes, frames and a Kanban board to show a plan, not to repeat what the drawing already says.
 
 ## When an edit is refused
 
