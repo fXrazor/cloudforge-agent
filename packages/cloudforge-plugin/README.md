@@ -16,6 +16,14 @@ CloudForge's OpenCode plugin, loaded by `@cloudforge/agent-engine` through the `
   generated from `service/src/skills.rs` in cloudforge-backend; keep the two in step. The others are written here.
 - Routes work of more than one step with `cloudforge_superpower` (see below).
 
+## One index for all agents
+
+`cloudforge_explore` comes from CloudForge's service (`service/src/project_index` in cloudforge-backend), over the same MCP
+connection as `cloudforge_build`. One question returns the Terraform and the pages themselves, what they are connected to and
+what a change reaches; without a query it is a map with who built what, what waits for the user and what is unfinished. The
+service makes it from the files, so agents write nothing for it. The graph tools of `@cloudforge/context` stay for chats
+where the service is not there. The rules for its use are in `grounding` (`index.ts`) and in four skills.
+
 ## Whole projects
 
 `cloudforge_project` (`project.ts`) builds a project of several layers in about the time of its largest part. The

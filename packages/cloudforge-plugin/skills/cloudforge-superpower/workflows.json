@@ -28,6 +28,7 @@
       "optional": "provider, region, budget, what exists already",
       "outputs": "the list of resources with what contains them, what they need and why they are there",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_brief",
         "cloudforge_search",
         "cloudforge_list_templates",
@@ -43,6 +44,7 @@
       "inputs": "the agreed list of resources; the current source revision",
       "outputs": "one proposal with complete files, or live edits",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_read_architecture_context",
         "cloudforge_explain_resource",
         "cloudforge_build",
@@ -62,6 +64,7 @@
       "inputs": "the change, as a list of blocks",
       "outputs": "small edits, each undoable, and a list of what changed",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_live_status",
         "cloudforge_live_claim",
         "cloudforge_live_read",
@@ -89,6 +92,7 @@
       "inputs": "the area, block or change to check",
       "outputs": "findings with block, file, line and fix",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_review",
         "cloudforge_impact",
         "cloudforge_neighbors",
@@ -102,6 +106,7 @@
       "inputs": "the blocks or the decision to write about",
       "outputs": "pages, a runbook or a decision record, and a flow diagram for a new design",
       "tools": [
+        "cloudforge_explore",
         "cloudforge_node",
         "cloudforge_neighbors",
         "cloudforge_canvas",

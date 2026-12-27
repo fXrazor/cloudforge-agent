@@ -1,7 +1,7 @@
 ---
 name: cloudforge-live-editing
 description: Work on one architecture with several agents at once, without overwriting each other.
-version: 1.2.0
+version: 1.3.0
 ---
 
 # Live editing
@@ -14,7 +14,7 @@ Call cloudforge_live_status first. It says whether live editing is on and which 
 
 ## Claim, read, edit
 
-Claim only the blocks you will change now, read them again with cloudforge_live_read, then make small edits: one block or one value at a time. Use rename for a new name, so references follow. Release or finish before starting on the next part.
+Claim only the blocks you will change now, read them, then make small edits: one block or one value at a time. cloudforge_explore gives the text of a block with its id and its version, and an edit takes both, so a block you just found needs no second read. Use cloudforge_live_read after somebody else was there. Use rename for a new name, so references follow. Release or finish before starting on the next part.
 
 ## Work on the drawing
 
@@ -26,4 +26,4 @@ cloudforge_live_canvas changes the drawing and never Terraform. Use op "look" fi
 
 ## Hand over
 
-End with what you changed, by address, what you left for others and what should be checked. Every edit can be undone in the Restore Center; say so when something did not turn out well.
+The next agent finds your blocks and pages in the index by itself, with who made them, so write no separate list of files. It cannot know why you did something: put that in a page about the architecture, with the addresses in it. End with what you changed, by address, what you left for others and what should be checked. Every edit can be undone in the Restore Center; say so when something did not turn out well.

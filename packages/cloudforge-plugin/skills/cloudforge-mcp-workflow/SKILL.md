@@ -17,6 +17,10 @@ For a large known design, such as a hub and spoke, start from the whole design i
 
 Use a secret by reference: a sensitive variable, a key vault, or the name of a stored secret (`secret_name` in a container app). Never pass a password as a plain environment variable.
 
+## Ask the index instead of reading files
+
+To find or understand something in the project, ask cloudforge_explore one question: words, an address, a page title, or lines such as main.tf:20-40. The answer has the Terraform and the pages themselves, what they are connected to and what a change reaches, always as the files are now. Do not read the same files again afterwards. Without a query it is a map of what is there, who built it, what waits for the user and what is not finished. Start with that when you take over work.
+
 ## Look something up only when it is in doubt
 
 cloudforge_explain_resource shows the arguments of one resource type. cloudforge_list_templates and cloudforge_get_template help when the user asks for a template or a lab. cloudforge_read_architecture_context gives the whole architecture when the message does not hold what you need.

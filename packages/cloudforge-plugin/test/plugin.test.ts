@@ -101,6 +101,9 @@ describe("CloudForge plugin", () => {
       const architect = yield* agents.get(Agent.ID.make("architect"))
       expect(architect?.mode).toBe("primary")
       expect(String(architect?.instructions)).toContain("cloudforge_brief")
+      expect(String(architect?.instructions)).toContain("cloudforge_explore")
+      // The index is for the chat too: only what the chat cannot use is taken away.
+      expect(architect?.permissions.some((rule) => rule.action.endsWith("cloudforge_explore"))).toBe(false)
       expect(architect?.permissions.at(-1)).toEqual({ action: "edit", resource: "*", effect: "deny" })
       expect((yield* agents.get(Agent.ID.make("reviewer")))?.mode).toBe("subagent")
     }),
