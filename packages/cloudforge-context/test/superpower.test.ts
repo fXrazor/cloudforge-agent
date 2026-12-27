@@ -21,6 +21,7 @@ const service = [
   "cloudforge_search_docs",
   "cloudforge_build",
   "cloudforge_submit_proposal",
+  "cloudforge_apply_change",
   "cloudforge_live_status",
   "cloudforge_live_claim",
   "cloudforge_live_read",

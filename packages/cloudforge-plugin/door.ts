@@ -212,7 +212,7 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
     if (landed)
       event.result = {
         ...event.result,
-        content: `${output}\n\n[CloudForge put this on the canvas already. The user does not have to press Apply.]`,
+        content: `${output}\n\n[CloudForge put this on the canvas already. Nothing is left for the user to press or confirm.]`,
       }
   })
 
