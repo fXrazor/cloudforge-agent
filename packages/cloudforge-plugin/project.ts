@@ -12,6 +12,8 @@ export interface Part {
 
 export interface ProjectInput {
   readonly title: string
+  /** An architecture the agent made with `cloudforge_new_architecture`. Left out: the one that is open. */
+  readonly architecture?: string
   readonly shared?: string
   readonly parts: readonly Part[]
 }
@@ -31,10 +33,17 @@ const maxParts = 8
 export const definition = {
   name: "cloudforge_project",
   description:
-    "Builds a whole project fast: several Builder agents write its parts at the same time. Use it when a request needs more than about 15 resources in several layers, such as a complete application or landing zone. You decide the design: which parts there are, and the address of every resource and variable in each, so that the parts fit together. For anything smaller use cloudforge_build, which is quicker. When it returns, call cloudforge_build with finish = true once.",
+    "Builds a whole project fast: several Builder agents write its parts at the same time. Use it when a request needs more than about 15 resources in several layers, such as a complete application or landing zone. You decide the design: which parts there are, and the address of every resource and variable in each, so that the parts fit together. For anything smaller use cloudforge_build, which is quicker. One call is one architecture: for several projects make them first with cloudforge_new_architecture. When it returns, call cloudforge_build with finish = true once.",
   input: {
     type: "object",
     properties: {
+      // Early in the arguments: the desktop has to know whether the parts belong on the canvas that is open.
+      architecture: {
+        type: "string",
+        maxLength: 80,
+        description:
+          "Only for an architecture you made with cloudforge_new_architecture: its name. Left out: the open one.",
+      },
       title: { type: "string", maxLength: 160, description: "What the project is, in a few plain words" },
       shared: {
         type: "string",
@@ -122,6 +131,21 @@ export function task(input: ProjectInput, part: Part): string {
     .join("\n\n")
 }
 
+/** What a Builder sends, with the place that the Architect gave it. */
+export function asPart(
+  input: Readonly<Record<string, unknown>>,
+  job: { readonly title: string; readonly part: string; readonly architecture?: string },
+): Record<string, unknown> {
+  // A build without its part would be taken for a new design, and the parts of the others would be gone.
+  const { finish: _finish, architecture: _architecture, ...rest } = input
+  return {
+    ...(job.architecture ? { architecture: job.architecture } : {}),
+    ...rest,
+    title: job.title,
+    part: job.part,
+  }
+}
+
 interface Report {
   kept: boolean
   blocks: string[]
@@ -157,16 +181,20 @@ export function read(output: unknown): Partial<Report> & { reason?: string } {
 export async function register(ctx: Context, helper?: HelperModel) {
   const working = new Map<
     string,
-    { readonly title: string; readonly part: string; readonly written: () => void; report: Report; reason?: string }
+    {
+      readonly title: string
+      readonly part: string
+      readonly architecture?: string
+      readonly written: () => void
+      report: Report
+      reason?: string
+    }
   >()
 
   await ctx.tool.hook("execute.before", (event) => {
     const job = working.get(event.sessionID)
     if (!job || !buildTool.test(event.tool)) return
-    // A build without its part would be taken for a new design, and the parts of the others would be gone.
-    const input = { ...(event.input as Record<string, unknown>), title: job.title, part: job.part }
-    delete (input as Record<string, unknown>).finish
-    event.input = input
+    event.input = asPart(event.input as Record<string, unknown>, job)
   })
   await ctx.tool.hook("execute.after", (event) => {
     const job = working.get(event.sessionID)
@@ -200,6 +228,7 @@ export async function register(ctx: Context, helper?: HelperModel) {
     const job = {
       title: input.title,
       part: part.name,
+      architecture: input.architecture?.trim() || undefined,
       written: stop,
       report: { kept: false, blocks: [], problems: [], missing: [] } as Report,
       reason: undefined as string | undefined,
@@ -237,15 +266,17 @@ export async function register(ctx: Context, helper?: HelperModel) {
         const input = raw as ProjectInput
         const wrong = problem(input)
         if (wrong) return { content: JSON.stringify({ started: false, reason: wrong }) }
+        const architecture = input.architecture?.trim()
         const parts = await Promise.all(input.parts.map((part) => run(input, part, call)))
         const written = parts.filter((part) => part.written).length
         return {
           content: JSON.stringify({
             title: input.title,
+            ...(architecture ? { architecture } : {}),
             parts,
             next: written
-              ? "Call cloudforge_build now with this title, a summary and finish = true. Put in hcl only what is missing: blocks under notWritten, corrected blocks for problems, and the blocks of a part that was not written. The answer to that call names anything else that does not fit."
-              : "No part was written. Build it yourself with cloudforge_build.",
+              ? `Call cloudforge_build now with this title${architecture ? ", this architecture" : ""}, a summary and finish = true. Put in hcl only what is missing: blocks under notWritten, corrected blocks for problems, and the blocks of a part that was not written. The answer to that call names anything else that does not fit.`
+              : `No part was written. Build it yourself with cloudforge_build${architecture ? " and this architecture" : ""}.`,
           }),
         }
       },

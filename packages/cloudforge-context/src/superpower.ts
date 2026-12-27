@@ -157,13 +157,20 @@ export function rank(book: Book, task: string) {
   const scores = new Map(Search.query(index, task).map((hit) => [hit.node.id, hit.score]))
   // Lettered options are the shape of an exam question, whatever it is about.
   const options = (task.match(/^\s*[A-F][.):]\s+\S/gm) ?? []).length >= 2
+  // "5 projects" and "three small web apps as separate designs" ask for more than one of them.
+  const several =
+    /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|several|multiple|few)\s+(?:[\w-]+\s+){0,3}(projects|architectures|designs)\b/.test(
+      text,
+    )
+  const makes = /\b(build|create|make|design|set up|generate)\b/.test(text)
   return book.workflows
     .map((workflow) => ({
       workflow,
       score:
         (scores.get(workflow.id) ?? 0) +
         4 * (workflow.phrases ?? []).filter((phrase) => text.includes(phrase)).length +
-        (options && workflow.id === "study-question" ? 12 : 0),
+        (options && workflow.id === "study-question" ? 12 : 0) +
+        (several && makes && workflow.id === "build-several" ? 12 : 0),
     }))
     .filter((item) => item.score >= MIN_SCORE)
     .toSorted((a, b) => b.score - a.score)

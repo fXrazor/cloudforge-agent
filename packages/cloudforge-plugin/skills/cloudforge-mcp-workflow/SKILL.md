@@ -17,6 +17,14 @@ For a large known design, such as a hub and spoke, start from the whole design i
 
 Use a secret by reference: a sensitive variable, a key vault, or the name of a stored secret (`secret_name` in a container app). Never pass a password as a plain environment variable.
 
+## Several architectures
+
+When the user wants several separate projects or designs, call cloudforge_new_architecture once with all the names: a short name for each that says what it is, such as Web shop. They are new and empty, each with its own Terraform and its own drawing. Then take them one at a time. Send the whole design with cloudforge_build and the name in `architecture`, correct what the answer lists, and go on with the next when it is written. For a design of more than about 15 resources, cloudforge_project takes the same `architecture`. Without `architecture` a call works on the design that is open.
+
+Give every network a range that no other one uses, because designs are connected later. Write a page about each with cloudforge_write_page: what it is for, why it is built this way, with the addresses of the blocks, and what is still open. At the end call cloudforge_explore without a query. It lists every architecture with what is unfinished, so finish that, and tell the user in one sentence each what there is. They open them from the list of architectures.
+
+An architecture that was there already is not yours to change from here: the user opens it and asks there. After the user has changed one that you made, your next change to it waits for them.
+
 ## Ask the index instead of reading files
 
 To find or understand something in the project, ask cloudforge_explore one question: words, an address, a page title, or lines such as main.tf:20-40. The answer has the Terraform and the pages themselves, what they are connected to and what a change reaches, always as the files are now. Do not read the same files again afterwards. Without a query it is a map of what is there, who built it, what waits for the user and what is not finished. Start with that when you take over work.

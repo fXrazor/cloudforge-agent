@@ -1,7 +1,7 @@
 ---
 name: cloudforge-architecture-planning
 description: Decide what an architecture consists of and what contains what, before any Terraform or drawing.
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Architecture planning
@@ -19,6 +19,10 @@ List every resource with its address, what contains it, what it depends on and o
 ## Count what was asked
 
 Go through the message for numbers and lists: "5 VMs", "two regions", "a web, an api and a database". Write each down with its number, and check the finished design against that list before you say it is done. Pass the numbers in "quantities" of cloudforge_build, such as {"machine": 5, "subnet": 3}. A design from the library has one of most things. When the message leaves a number open ("a few servers"), choose one and say which.
+
+## One architecture or several
+
+One architecture is what is deployed and removed together. Parts that need each other every day belong in one, also when there are many. Make several when the user asks for several projects, or when parts have another owner, another account or another life, such as a shared hub and the applications beside it. Say which you chose. For several, write the parts list for each and give each its own address range.
 
 ## What goes with what
 

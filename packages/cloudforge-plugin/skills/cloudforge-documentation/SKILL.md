@@ -18,6 +18,8 @@ The page on how it works starts with one or two sentences on what the design is 
 
 How to hand them over: when the message says how to give the pages back, do exactly that and nothing more, because CloudForge then files them and puts them on the canvas with the change. Otherwise, when you can write files, first ask cloudforge_explore for the pages about this architecture and update those instead of adding a second one. Write each page as a file the way cloudforge-project-work says, with the property architecture. Then put each on the canvas with the edit add_card and its file, and the flow with add_diagram: through cloudforge_live_canvas when live editing is on, through cloudforge_comment when it is off. When you cannot write files, put the text on the card itself with body.
 
+With cloudforge_write_page you write a page of the project in one call, without file tools: title, text, type and architecture. Use it for every architecture you made with cloudforge_new_architecture, and for a page about the project as a whole, with * as the architecture. To change a page, ask cloudforge_explore for it and send the whole new text with its version.
+
 Last, say in one sentence which pages there are.
 
 ## Pages that the next agent finds

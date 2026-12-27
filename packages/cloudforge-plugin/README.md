@@ -24,6 +24,13 @@ what a change reaches; without a query it is a map with who built what, what wai
 service makes it from the files, so agents write nothing for it. The graph tools of `@cloudforge/context` stay for chats
 where the service is not there. The rules for its use are in `grounding` (`index.ts`) and in four skills.
 
+## Several architectures
+
+An agent makes them with `cloudforge_new_architecture` and builds in each with `architecture` on `cloudforge_build` and
+`cloudforge_project`; it documents them with `cloudforge_write_page`. All three come from the service
+(`service/src/own_projects.rs`), and only CloudForge's own agents get them. The workflow `build-several` and the section
+"Several architectures" of `cloudforge-mcp-workflow` hold the steps.
+
 ## Whole projects
 
 `cloudforge_project` (`project.ts`) builds a project of several layers in about the time of its largest part. The

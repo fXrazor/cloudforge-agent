@@ -15,7 +15,7 @@ import { PluginTestLayer } from "../../core/test/plugin/fixture"
 import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
 import CloudForge, { guard, scoped } from "../index"
 import { load as ownAgents, parse } from "../own-agents"
-import { problem, read, task, type ProjectInput } from "../project"
+import { asPart, problem, read, task, type ProjectInput } from "../project"
 
 const it = testEffect(PluginTestLayer)
 const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
@@ -207,6 +207,13 @@ describe("projects and own agents", () => {
         kept: true,
         blocks: ["a.b"],
       })
+      // The part goes where the Architect said, whatever the Builder wrote.
+      const sent = { hcl: "x", finish: true, title: "Mine", architecture: "Elsewhere" }
+      expect(asPart(sent, { title: "Shop", part: "data" })).toEqual({ hcl: "x", title: "Shop", part: "data" })
+      expect(Object.entries(asPart(sent, { title: "Shop", part: "data", architecture: "Web shop" }))[0]).toEqual([
+        "architecture",
+        "Web shop",
+      ])
       expect(read("not json")).toEqual({ kept: false })
     }),
   )
