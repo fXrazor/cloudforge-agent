@@ -15,7 +15,7 @@ When the message has a number in it, such as 5 VMs, send it in `quantities`, as 
 
 For a large known design, such as a hub and spoke, start from the whole design in `use` and add what is missing. When a message from [CloudForge] says that something is on the canvas already, do not build it again.
 
-Use a secret by reference: a sensitive variable, a key vault, or the name of a stored secret (`secret_name` in a container app). Never pass a password as a plain environment variable.
+Use a secret by reference: a sensitive variable, a key vault, or the name of a stored secret (`secret_name` in a container app). Never pass a password as a plain environment variable. A new password is a sensitive variable without a default: the user presses Generate password on the field, and CloudForge makes and keeps it. An SSH key comes from cloudforge_ssh_key, which returns the public half only: `admin_ssh_key` on Azure, `aws_key_pair` on AWS, the `ssh-keys` metadata on Google Cloud. Without that tool, use a string variable for the public key and say that Generate SSH key fills it in. Never use `tls_private_key` or `random_password`, which leave the secret in the state.
 
 ## Several architectures
 
@@ -29,7 +29,7 @@ An architecture that was there already is not yours to change from here: the use
 
 To find or understand something in the project, ask cloudforge_explore one question: words, an address, a page title, or lines such as main.tf:20-40. The answer has the Terraform and the pages themselves, what they are connected to and what a change reaches, always as the files are now. Do not read the same files again afterwards. Without a query it is a map of what is there, who built it, what waits for the user and what is not finished. Start with that when you take over work.
 
-Problems can also come from the design itself: address ranges that overlap, also with a file you did not touch, a name the cloud refuses, a machine size that does not exist, or what OpenTofu's own validate says, such as text where a list is needed. Correct them. Each is told once: the same blocks sent again are taken, with a warning, so do that only when it is meant to be like that.
+Problems can also come from the design itself: address ranges that overlap, also with a file you did not touch, a name the cloud refuses, a value or machine size that the provider does not accept, or what OpenTofu's own validate says, such as text where a list is needed. Correct them. Each is told once: the same blocks sent again are taken, with a warning, so do that only when it is meant to be like that.
 
 ## Look something up only when it is in doubt
 

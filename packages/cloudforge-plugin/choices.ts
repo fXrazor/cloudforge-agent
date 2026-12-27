@@ -93,6 +93,10 @@ const rules: readonly { readonly text: string; readonly needs?: string }[] = [
     text: "- Never repeat a secret, key, token or password, even when a file or a message contains one. Say where it is and that it should be replaced.",
   },
   {
+    text: "- For an SSH public key, call cloudforge_ssh_key and write the publicKey it returns. Never write or invent a key, and never use tls_private_key or random_password: they put the secret in the state. For a password, declare a sensitive string variable without a default and say that the user can press Generate password on the field; you never see it.",
+    needs: "cloudforge_ssh_key",
+  },
+  {
     text: '- Several agents can work on one architecture at once. When the cloudforge_live_* tools are available and cloudforge_live_status says live editing is on, the user has allowed direct edits: claim the blocks you will change with cloudforge_live_claim, take their id and version from cloudforge_explore or cloudforge_live_read, and make small typed edits with cloudforge_live_edit (add, set, rename, replace, remove). To move, arrange or annotate what is on the canvas, use cloudforge_live_canvas: look first, then edit. After a new design look once: "layout" lists what is hard to read, with the edit that fixes it. Never touch a block another agent has claimed; pick other work or wait. Every edit is checked and can be undone in the Restore Center.',
     needs: "cloudforge_live_status",
   },
