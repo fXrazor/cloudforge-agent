@@ -185,6 +185,9 @@ describe("what the person turned off", () => {
       // An agent asks for a key and never makes a secret itself.
       expect(grounding([])).toContain("never use tls_private_key or random_password")
       expect(grounding(["cloudforge_ssh_key"])).not.toContain("cloudforge_ssh_key")
+      // Looking up what CloudForge can do was the slow first step of a build.
+      expect(grounding([])).toContain("Never call it on the way to a build")
+      expect(grounding(["cloudforge_get_guide"])).not.toContain("cloudforge_get_guide")
     }),
   )
 })
