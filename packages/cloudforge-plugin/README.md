@@ -31,6 +31,13 @@ An agent makes them with `cloudforge_new_architecture` and builds in each with `
 (`service/src/own_projects.rs`), and only CloudForge's own agents get them. The workflow `build-several` and the section
 "Several architectures" of `cloudforge-mcp-workflow` hold the steps.
 
+## One agent or several
+
+The chat beside the canvas is one agent. Everything with several agents belongs in the CloudForge Agents window. `grounding` in `choices.ts`
+tells each agent which of the two it is in (`only`), and "Lead several agents" in `cloudforge-live-editing` says how one leads
+others with the window's own program. Do not add orchestration to the chat. `cloudforge_project` is not that: it is one
+request of one agent, written in parts to save time.
+
 ## Whole projects
 
 `cloudforge_project` (`project.ts`) builds a project of several layers in about the time of its largest part. The

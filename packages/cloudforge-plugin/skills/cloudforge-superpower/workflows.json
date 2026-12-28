@@ -638,6 +638,14 @@
       ],
       "steps": [
         {
+          "title": "Hand out the parts, when you lead",
+          "skill": "cloudforge-live-editing",
+          "sections": [
+            "Lead several agents"
+          ],
+          "result": "one area for each agent, or a pointer to CloudForge Agents when this is the chat"
+        },
+        {
           "title": "See who works where",
           "skill": "cloudforge-live-editing",
           "sections": [

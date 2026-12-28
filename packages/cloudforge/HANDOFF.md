@@ -43,6 +43,8 @@ Branch `claude/project-thread-ku8ok5`, paired with the same branch in cloudforge
 - A new tool of the service also needs a line in `TOOL_GROUPS` in `extensions/cloudforge/src/aiStudio/agentParts.ts` of cloudforge-code. Otherwise the settings show it under "Other tools".
 - `packages/cloudforge-context/src/canvas-abilities.json` is made by `pnpm abilities` in cloudforge-code. Do not edit it by hand.
 
+- **One agent or several**: the plugin tells an agent whether it is in the chat or in CloudForge Agents (`only` in `choices.ts`). The chat points to the window for several agents, and an agent in the window leads others with Orca's own commands. Do not add orchestration to the chat.
+
 ## Checked and not checked
 
 On the joined code of 27 December: type checks, and the tests of `cloudforge-context` (58), `cloudforge-plugin` (18) and `cloudforge` (20) pass. Not tried: Windows, and a real model with the new tools.
