@@ -6,6 +6,12 @@ Read this first when you take over: Claude, Codex, Antigravity or a person. The 
 
 Everything finished is on `dev`, and no pull request is open. Pull requests 30, 31, 33, 34 and 36 came last. They belong with cloudforge-backend 68 to 77 and cloudforge-code 153 to 168: build an installer from all of them. Not in an installer yet.
 
+**28 December, evening:** pull requests 38 and 39 are on `dev` too. They belong with cloudforge-backend 79 to 82 and cloudforge-code 170 to 175. The OpenCode usage graph has its own thread and is not in here.
+
+## Outside modules are suggestions only, 28 December 2026
+
+`cloudforge_recall` can name a pinned module of Azure Verified Modules, terraform-aws-modules or terraform-google-modules. An agent tells the user about it and never adds it or builds from it. The skill `cloudforge-mcp-workflow` says so.
+
 ## Building without a lookup first, 28 December 2026
 
 Branch `claude/project-thread-ku8ok5`, paired with the same branch in cloudforge-backend. An agent read what CloudForge can do before it built, which cost several model calls. The rule in `choices.ts` that needs `cloudforge_get_guide`, and the skill `cloudforge-mcp-workflow`, now say that the guide is only for a user who asks about CloudForge. The chat never had that tool, so it does not get the rule. Not tried with a real model.
