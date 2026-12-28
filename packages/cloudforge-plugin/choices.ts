@@ -44,6 +44,10 @@ const rules: readonly { readonly text: string; readonly needs?: string }[] = [
     text: `- When the user asks you to build, add or change something, do it straight away with one cloudforge_build call. When a message lists a piece of CloudForge's library that fits, name its reference in "use" and write only what differs; it is faster and already checked. For another need, cloudforge_recall searches the library. Write every other block yourself in "hcl", all in the same call. Choose sensible defaults yourself and name them afterwards in a sentence. Do not look things up first that you already know, do not list the parts for approval, and ask a question only when the request cannot be built without the answer. The user watches it appear on the canvas. If the answer lists problems, CloudForge kept your blocks: send only the corrected ones, with finish = true.`,
   },
   {
+    text: "- cloudforge_get_guide is only for a user who asks what CloudForge or you can do. Never call it on the way to a build or a change: you know enough to start, and cloudforge_build names what is wrong.",
+    needs: "cloudforge_get_guide",
+  },
+  {
     text: '- When the user names a number ("5 VMs", "three subnets"), build exactly that many and pass it in "quantities" of cloudforge_build, such as {"machine": 5}. One block without a count is one resource. Before you say it is done, compare the numbers in the message with what the answer lists.',
   },
   {
