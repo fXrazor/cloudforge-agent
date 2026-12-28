@@ -95,6 +95,17 @@ describe("Studio", () => {
       expect(usage.limit).toBe(200_000)
       expect(usage.used).toBeGreaterThan(0)
       expect(usage.full).toBeLessThanOrEqual(usage.limit)
+      // The page about the chat: every group with its size, and each call of the model.
+      const context = await studio.context(session.id)
+      expect(context.used).toBe(usage.used)
+      expect(context.groups.map((group) => group.id)).toEqual(
+        expect.arrayContaining(["baseline", "cm_catalog", "chat", "codemode"]),
+      )
+      expect(context.groups.reduce((sum, group) => sum + group.tokens, 0)).toBe(context.estimated)
+      expect(context.steps).toHaveLength(2)
+      expect(context.steps[1]).toMatchObject({ read: 9_600, added: 600, cached: 9_000, group: "codemode" })
+      expect(context.cache).toEqual({ last: 9_000, lastAll: 9_600, chat: 9_000, chatAll: 18_600 })
+      expect(history.find((item) => item.id === session.id)).toMatchObject({ elsewhere: false, model: "tiny" })
       await studio.compact(session.id)
       const compacted = async (): Promise<void> => {
         if (events.some((event) => event.type === "compacted" || event.type === "compactionFailed")) return
@@ -229,6 +240,83 @@ describe("Studio", () => {
 
       stop.abort()
       await engine.stop()
+      model.stop()
+      await rm(dataRoot, { recursive: true, force: true })
+    },
+    { timeout: 120_000 },
+  )
+
+  // The chat and CloudForge Agents each run an engine on the same data. A chat that one of them works on is marked for
+  // the other, and a copy of it goes on alone. What is said meanwhile reaches the agent before its next step.
+  test(
+    "tells which chat another engine works on, copies it, and hands over a message at once",
+    async () => {
+      const model = fakeModel()
+      const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-two-"))
+      const start = () =>
+        Engine.start({
+          dataRoot,
+          cwd: root,
+          ...sourceEngine({ CLOUDFORGE_FAKE_MODEL_KEY: "test" }),
+          extras: {
+            plugin: { dir: path.join(import.meta.dir, "../../cloudforge-plugin") },
+            providers: {
+              fake: {
+                name: "Fake",
+                env: ["CLOUDFORGE_FAKE_MODEL_KEY"],
+                package: "@opencode/ai/providers/openai-compatible",
+                settings: { baseURL: `${model.url}/v1` },
+                models: {
+                  tiny: {
+                    name: "Tiny",
+                    capabilities: { tools: true, input: ["text"], output: ["text"] },
+                    limit: { context: 200_000, output: 4096 },
+                  },
+                },
+              },
+            },
+          },
+        })
+      const first = await start()
+      const studio = Studio.connect(first, root)
+      const until = async <T>(read: () => T | undefined | false | Promise<T | undefined | false>): Promise<T> => {
+        const deadline = Date.now() + 40_000
+        while (Date.now() < deadline) {
+          const found = await read()
+          if (found) return found
+          await Bun.sleep(100)
+        }
+        throw new Error("Timed out")
+      }
+      await until(async () => (await studio.agents()).some((agent) => agent.id === "architect"))
+      const tiny = await until(async () => (await studio.models()).models.find((item) => item.providerID === "fake"))
+      const events: Studio.Event[] = []
+      const stop = new AbortController()
+      void studio.events((event) => events.push(event), stop.signal)
+      const release = model.hold()
+      const session = await studio.create({ agent: "architect", model: tiny })
+      await studio.prompt(session.id, "What is in this architecture?")
+      await until(() => model.requests.some((body) => body.includes("cloudforge_brief")))
+
+      const second = await start()
+      const agents = Studio.connect(second, root)
+      const seen = async (from: Studio.Connection) => (await from.history()).find((item) => item.id === session.id)
+      expect(await until(() => seen(agents))).toMatchObject({ elsewhere: true })
+      expect(await seen(studio)).toMatchObject({ elsewhere: false })
+      expect((await agents.read(session.id)).elsewhere).toBe(true)
+      const copy = await agents.branch(session.id)
+      expect((await agents.read(copy.id)).elsewhere).toBe(false)
+
+      await studio.prompt(session.id, "Only the network, please", true)
+      release()
+      await until(() => events.some((event) => event.type === "idle" && event.sessionID === session.id))
+      // The second engine left the turn alone, and it was one turn.
+      expect(events.filter((event) => event.type === "failed")).toEqual([])
+      expect(events.filter((event) => event.type === "idle" && event.sessionID === session.id)).toHaveLength(1)
+      expect(model.requests.at(-1)).toContain("Only the network, please")
+      expect(await seen(agents)).toMatchObject({ elsewhere: false })
+      stop.abort()
+      await Promise.all([first.stop(), second.stop()])
       model.stop()
       await rm(dataRoot, { recursive: true, force: true })
     },
@@ -565,14 +653,18 @@ const HEADING = "## Objective\nExplain the architecture.\n\nIt has seven resourc
 function fakeModel(call: { name: string; arguments: string } = { name: "cloudforge_brief", arguments: "{}" }) {
   const requests: string[] = []
   let calling = true
+  let held: Promise<void> | undefined
   const chunk = (delta: object, finish?: string) =>
     `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 0, model: "tiny", choices: [{ index: 0, delta, finish_reason: finish ?? null }] })}\n\n`
+  const used = (prompt: number, cached: number) =>
+    `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 0, model: "tiny", choices: [], usage: { prompt_tokens: prompt, completion_tokens: 20, total_tokens: prompt + 20, prompt_tokens_details: { cached_tokens: cached } } })}\n\n`
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(request) {
       const body = await request.text()
       requests.push(body)
+      await held
       // The request that names the conversation offers no tools.
       const answered = !calling || !body.includes(`"name":"${call.name}"`)
       if (!answered) calling = false
@@ -584,6 +676,7 @@ function fakeModel(call: { name: string; arguments: string } = { name: "cloudfor
             }),
             chunk({ content: " in four areas." }),
             chunk({}, "stop"),
+            used(9_600, 9_000),
           ]
         : [
             chunk({
@@ -591,6 +684,7 @@ function fakeModel(call: { name: string; arguments: string } = { name: "cloudfor
               tool_calls: [{ index: 0, id: `call_${requests.length}`, type: "function", function: call }],
             }),
             chunk({}, "tool_calls"),
+            used(9_000, 0),
           ]
       return new Response([...stream, "data: [DONE]\n\n"].join(""), {
         headers: { "content-type": "text/event-stream" },
@@ -602,6 +696,12 @@ function fakeModel(call: { name: string; arguments: string } = { name: "cloudfor
     requests,
     ask: () => {
       calling = true
+    },
+    /** The model does not answer until the returned function is called. */
+    hold: () => {
+      const wait = Promise.withResolvers<void>()
+      held = wait.promise
+      return wait.resolve
     },
     stop: () => server.stop(true),
   }
