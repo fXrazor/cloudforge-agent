@@ -17,7 +17,8 @@ import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
 import { choices, grounding } from "../choices"
 import CloudForge, { guard, scoped } from "../index"
 import { load as ownAgents, parse } from "../own-agents"
-import { asPart, problem, read, task, type ProjectInput } from "../project"
+import { asPart, pagesTask, problem, read, task, type ProjectInput } from "../project"
+import { brief, mates, problem as teamProblem, withoutPages, type Task } from "../team"
 
 const it = testEffect(PluginTestLayer)
 const root = path.join(import.meta.dir, "../../cloudforge-context/test/fixture/arch")
@@ -26,6 +27,9 @@ const load = Effect.fnUntraced(function* (extra: object = {}) {
   const host = yield* PluginHost.make(yield* Plugin.Service, "cloudforge")
   yield* PluginPromise.fromPromise(CloudForge).effect({ ...host, options: { root, ...extra } })
 })
+
+/** As in the config of CloudForge: every tool by its own name. */
+const byName = Permission.Policy.fromRules([{ action: "execute", resource: "*", effect: "deny" }])
 
 const call = (snapshot: Tool.Snapshot, name: string, input: object) =>
   snapshot
@@ -141,12 +145,62 @@ describe("guard", () => {
 })
 
 describe("one agent or several", () => {
-  test("the chat points to CloudForge Agents, and only an agent there may lead others", () => {
+  test("the chat leads CloudForge's own agents and points to CloudForge Agents for the rest", () => {
     const [chat, agents] = [grounding([], "chat"), grounding([], "agents")]
     expect(chat).toContain('the command "Open CloudForge Agents"')
+    expect(chat).toContain("cloudforge_ask_agents")
+    expect(grounding(["cloudforge_ask_agents"], "chat")).not.toContain("You lead the other agents")
     expect(chat).not.toContain("Lead several agents")
-    expect(agents).toContain('read "Lead several agents" in the skill cloudforge-live-editing')
-    expect(agents).not.toContain("This chat is one agent at work")
+    expect(agents).toContain('"Lead several agents" in the skill cloudforge-live-editing')
+    expect(agents).toContain("are subagents")
+    expect(agents).not.toContain("cloudforge_ask_agents")
+  })
+
+  it.live("offers the agents a person can name in the chat, with their own, and none of it in the Agents window", () =>
+    Effect.gen(function* () {
+      const folder = mkdtempSync(path.join(tmpdir(), "cf-plugin-team-"))
+      writeFileSync(path.join(folder, "writer.md"), "---\ndescription: Writes like me.\n---\nText")
+      yield* load({ agentDirs: [folder] })
+      const { definitions } = yield* (yield* Tool.Service).snapshot(byName)
+      const tool = definitions.find((item) => item.name === "cloudforge_ask_agents")
+      expect(tool?.description).toContain("- reviewer: ")
+      // One of the person that has the name of ours keeps its own.
+      expect(tool?.description).toContain("- my-writer: Writes like me.")
+    }),
+  )
+
+  it.live("leaves this to the engine in the Agents window", () =>
+    Effect.gen(function* () {
+      yield* load({ scopesFile: "scopes.json" })
+      const { definitions } = yield* (yield* Tool.Service).snapshot(byName)
+      expect(definitions.map((item) => item.name)).not.toContain("cloudforge_ask_agents")
+      expect(definitions.map((item) => item.name)).toContain("cloudforge_project")
+    }),
+  )
+
+  test("hands a report on to the next agent, and never lets two wait for each other", () => {
+    const tasks: Task[] = [
+      { agent: "reviewer", task: "Check azurerm_subnet.app" },
+      { agent: "writer", task: "Write the runbook", after: [1] },
+      { agent: "architect", task: "Work out a cheaper option" },
+    ]
+    expect(teamProblem(tasks, mates)).toBeUndefined()
+    expect(teamProblem([{ agent: "codex", task: "x" }], mates)).toContain('no agent "codex"')
+    expect(teamProblem([{ ...tasks[0]!, after: [2] }, tasks[1]!], mates)).toContain("not after task 2")
+    expect(teamProblem([{ ...tasks[0]!, after: [1] }], mates)).toContain("not after task 1")
+    const name = (id: string) => mates.find((mate) => mate.id === id)!.name
+    const text = brief(tasks, 1, "Architect", ["The subnet has no NSG."], name)
+    expect(text).toContain('<report from="Reviewer">\nThe subnet has no NSG.')
+    expect(text).toContain("at the same time. Leave it to them:\n- Architect: Work out a cheaper option")
+    expect(brief(tasks, 1, "Architect", [], name)).toContain("did not finish")
+    expect(brief(tasks, 0, "Architect", [], name)).toContain("You cannot change the design")
+  })
+
+  test("takes the pages out of what the leading agent reads", () => {
+    expect(
+      withoutPages('Two pages.\n<page type="note" title="How it works">\n# A\n</page>\n<page title="Restore">\nx'),
+    ).toEqual({ text: "Two pages.", pages: ["How it works", "Restore"] })
+    expect(withoutPages("Nothing is wrong.")).toEqual({ text: "Nothing is wrong.", pages: [] })
   })
 })
 
@@ -286,6 +340,10 @@ describe("projects and own agents", () => {
       expect(text).toContain("Your part: data")
       expect(text).toContain("- network: azurerm_subnet.app")
       expect(text).toContain("design:sql")
+      const pages = pagesTask({ ...input, architecture: "Web shop" }, [{ title: 'The "shop"', about: "Orders" }])
+      expect(pages).toContain(`type note, title "The 'shop'": Orders`)
+      expect(pages).toContain("cloudforge_write_page: Web shop")
+      expect(pages).toContain("Blocks: azurerm_subnet.app")
       expect(read([{ type: "text", text: '{"kept":true,"blocks":["a.b"],"problems":[]}' }])).toMatchObject({
         kept: true,
         blocks: ["a.b"],

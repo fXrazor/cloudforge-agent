@@ -365,7 +365,10 @@ describe("Studio", () => {
   test("marks what only a person may allow, such as handing a side question's task to the agent", () => {
     const asked = (action: string, metadata?: object) =>
       Studio.translate(
-        { type: "permission.asked", data: { sessionID: "ses_1", id: "per_1", action, resources: ["*"], metadata } } as never,
+        {
+          type: "permission.asked",
+          data: { sessionID: "ses_1", id: "per_1", action, resources: ["*"], metadata },
+        } as never,
         new Map(),
       )
     expect(asked("handoff", { message: "Add a subnet", required: true })).toMatchObject({
@@ -534,6 +537,8 @@ describe("Studio", () => {
       await studio.prompt(session.id, "Build me a complete web shop")
       await until(() => events.find((event) => event.type === "idle" && event.sessionID === session.id))
 
+      const transcript = await studio.read(session.id)
+
       // Stopping the chat stops its Builders too.
       model.hold()
       // The Builders leave nothing behind, and nothing about them is added to the chat.
@@ -546,9 +551,9 @@ describe("Studio", () => {
           .slice(from)
           .filter((event) => event.type === type && !("sessionID" in event && event.sessionID === second.id)).length
       await studio.prompt(second.id, "Build me another web shop")
-      await until(() => later("busy") === 2 && model.together() === 4)
+      await until(() => later("busy") === 3 && model.together() === 4)
       await studio.interrupt(second.id)
-      await until(() => later("idle") === 2)
+      await until(() => later("idle") === 3)
       stop.abort()
       await engine.stop()
       model.stop()
@@ -583,9 +588,116 @@ describe("Studio", () => {
         { part: "network", written: true, blocks: 1 },
         { part: "compute", written: true, blocks: 1, notWritten: ["azurerm_linux_virtual_machine.web"] },
       ])
+      // The Writer worked beside them. Its page is for the desktop, which files it: the model hears only that it is there.
+      expect(JSON.parse((result as { output: string }).output).pages).toEqual(["How the web shop works"])
+      const team = (result as { team?: readonly Studio.Member[] }).team
+      expect(team?.map((member) => [member.agent, member.name, member.state])).toEqual([
+        ["builder", "network", "done"],
+        ["builder", "compute", "done"],
+        ["writer", "Writer", "done"],
+      ])
+      expect(team?.at(-1)?.report).toBe(PAGE)
+      const again = transcript.items.find((item) => item.kind === "tool" && item.name === "cloudforge_project")
+      expect(again).toMatchObject({ team })
       // Both parts reach the canvas while they are written.
       const drawn = events.filter((event) => event.type === "toolInput" && event.sessionID === session.id)
       expect(new Set(drawn.map((event) => ("askedBy" in event ? event.askedBy : undefined))).size).toBe(3)
+    },
+    { timeout: 120_000 },
+  )
+
+  test(
+    "hands parts of the work to other agents, passes a report on, and brings them all back",
+    async () => {
+      const model = teamModel()
+      const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-team-"))
+      const engine = await Engine.start({
+        dataRoot,
+        cwd: root,
+        ...sourceEngine({ CLOUDFORGE_FAKE_MODEL_KEY: "test" }),
+        extras: {
+          plugin: { dir: path.join(import.meta.dir, "../../cloudforge-plugin") },
+          mcp: {
+            cloudforge: {
+              command: [process.execPath, path.join(import.meta.dir, "fixture/build-server.ts")],
+              environment: { BUILD_LOG: path.join(dataRoot, "builds.jsonl"), BUN_BE_BUN: "1" },
+            },
+          },
+          providers: {
+            fake: {
+              name: "Fake",
+              env: ["CLOUDFORGE_FAKE_MODEL_KEY"],
+              package: "@opencode/ai/providers/openai-compatible",
+              settings: { baseURL: `${model.url}/v1` },
+              models: {
+                tiny: {
+                  name: "Tiny",
+                  capabilities: { tools: true, input: ["text"], output: ["text"] },
+                  limit: { context: 200_000, output: 4096 },
+                },
+              },
+            },
+          },
+        },
+      })
+      const studio = Studio.connect(engine, root)
+      const events: Studio.Event[] = []
+      const stop = new AbortController()
+      void studio.events((event) => events.push(event), stop.signal)
+      const until = async <T>(read: () => T | undefined | false | Promise<T | undefined | false>): Promise<T> => {
+        const deadline = Date.now() + 40_000
+        while (Date.now() < deadline) {
+          const found = await read()
+          if (found) return found
+          await Bun.sleep(100)
+        }
+        throw new Error(`Timed out: ${JSON.stringify(events).slice(-3000)}`)
+      }
+      const mates = await until(async () => {
+        const list = await studio.mates()
+        return list.some((agent) => agent.id === "writer") && list
+      })
+      const tiny = await until(async () => (await studio.models()).models.find((item) => item.providerID === "fake"))
+      const session = await studio.create({ agent: "architect", model: tiny })
+      await studio.prompt(session.id, "Let @Reviewer check it and @Writer write a runbook about that")
+      await until(() => events.find((event) => event.type === "idle" && event.sessionID === session.id))
+      const history = await studio.history()
+      const transcript = await studio.read(session.id)
+      stop.abort()
+      await engine.stop()
+      model.stop()
+      await rm(dataRoot, { recursive: true, force: true })
+
+      expect(mates.map((agent) => agent.name)).toEqual(["Reviewer", "Writer", "Troubleshooter", "Architect"])
+      expect(history.map((item) => item.id)).toEqual([session.id])
+      const shown = events.flatMap((event) => (event.type === "tool" && event.team ? [event] : []))
+      const states = shown.map((event) => event.team!.map((member) => member.state).join(" "))
+      expect([...new Set(states)]).toEqual(["working waiting", "done waiting", "done working", "done done"])
+      expect(shown.flatMap((event) => event.team![0]!.doing ?? [])).toContainEqual({
+        tool: "cloudforge_node",
+        about: "azurerm_subnet.app",
+      })
+      const last = shown.at(-1)!
+      expect(last).toMatchObject({ name: "cloudforge_ask_agents", status: "done" })
+      expect(last.team![1]).toMatchObject({ agent: "writer", after: [1], report: PAGE })
+      expect(JSON.parse(last.output!).reports).toEqual([
+        { agent: "reviewer", report: "azurerm_subnet.app has no NSG." },
+        { agent: "writer", pagesForTheProject: ["How the web shop works"] },
+      ])
+      expect(transcript.items.find((item) => item.kind === "tool")).toMatchObject({ team: last.team })
+      // The Writer read what the Reviewer found, and neither can change the design or hand work on.
+      expect(model.asked("writer")).toContain("azurerm_subnet.app has no NSG.")
+      const offered = model.offered()
+      expect(offered.lead).toEqual(expect.arrayContaining(["cloudforge_ask_agents", "cloudforge_cloudforge_build"]))
+      expect(offered.reviewer).toContain("cloudforge_review")
+      for (const tool of [
+        "cloudforge_ask_agents",
+        "cloudforge_project",
+        "cloudforge_cloudforge_build",
+        "shell",
+        "question",
+      ])
+        expect(offered.reviewer).not.toContain(tool)
     },
     { timeout: 120_000 },
   )
@@ -697,6 +809,7 @@ function projectModel() {
       blocks: ["azurerm_network_interface.web", "azurerm_linux_virtual_machine.web"],
     },
   ]
+  const pages = [{ title: "How the web shop works", about: "Orders go to the queue first" }]
   const bodies: string[] = []
   const offered: { architect: string[]; builder: string[] } = { architect: [], builder: [] }
   let building = 0
@@ -716,8 +829,9 @@ function projectModel() {
       const names = tools.map((item) => item.function.name)
       const done = messages.filter((message) => message.role === "tool").length
       const isBuilder = body.includes("You are a Builder in CloudForge")
+      const isWriter = body.includes("You are the Writer in CloudForge")
       const next = (): { name: string; input: object } | undefined => {
-        if (!names.length) return undefined
+        if (!names.length || isWriter) return undefined
         if (isBuilder) {
           const own = parts.find((part) => body.includes(`Your part: ${part.name}`))!
           return done
@@ -727,11 +841,11 @@ function projectModel() {
                 input: { title: "mine", part: "wrong", finish: true, hcl: own.blocks[0] },
               }
         }
-        if (done === 0) return { name: "cloudforge_project", input: { title: "Web shop", parts } }
+        if (done === 0) return { name: "cloudforge_project", input: { title: "Web shop", parts, pages } }
         if (done === 1)
           return { name: "cloudforge_cloudforge_build", input: { title: "Web shop", summary: "s", finish: true } }
       }
-      if (names.length) offered[isBuilder ? "builder" : "architect"] = names
+      if (names.length && !isWriter) offered[isBuilder ? "builder" : "architect"] = names
       const call = next()
       if (isBuilder && call) {
         building++
@@ -756,7 +870,7 @@ function projectModel() {
             }),
             chunk({}, "tool_calls"),
           ]
-        : [chunk({ role: "assistant", content: "Done." }), chunk({}, "stop")]
+        : [chunk({ role: "assistant", content: isWriter ? PAGE : "Done." }), chunk({}, "stop")]
       return new Response([...stream, "data: [DONE]\n\n"].join(""), {
         headers: { "content-type": "text/event-stream" },
       })
@@ -775,9 +889,76 @@ function projectModel() {
   }
 }
 
+/** An Architect that asks the Reviewer, and after it the Writer. */
+function teamModel() {
+  const asked = new Map<string, string>()
+  const offered: Record<string, string[]> = {}
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const body = await request.text()
+      const { messages, tools = [] } = JSON.parse(body) as {
+        messages: { role: string }[]
+        tools?: { function: { name: string } }[]
+      }
+      const who = body.includes("You are the Writer in CloudForge")
+        ? "writer"
+        : body.includes("You work for Architect")
+          ? "reviewer"
+          : "lead"
+      if (who === "writer" || tools.length) {
+        asked.set(who, body)
+        offered[who] = tools.map((item) => item.function.name)
+      }
+      const first = tools.length > 0 && !messages.some((message) => message.role === "tool")
+      const calls: Record<string, object> = {
+        lead: {
+          name: "cloudforge_ask_agents",
+          arguments: JSON.stringify({
+            tasks: [
+              { agent: "reviewer", task: "Check azurerm_subnet.app" },
+              { agent: "writer", task: "Write a runbook about what was found", after: [1] },
+            ],
+          }),
+        },
+        reviewer: { name: "cloudforge_node", arguments: JSON.stringify({ ref: "azurerm_subnet.app" }) },
+      }
+      const words: Record<string, string> = {
+        lead: "The Reviewer found one thing.",
+        reviewer: "azurerm_subnet.app has no NSG.",
+        writer: PAGE,
+      }
+      const call = first ? calls[who] : undefined
+      const chunk = (delta: object, finish?: string) =>
+        `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 0, model: "tiny", choices: [{ index: 0, delta, finish_reason: finish ?? null }] })}\n\n`
+      const stream = call
+        ? [
+            chunk({
+              role: "assistant",
+              tool_calls: [{ index: 0, id: `call_${crypto.randomUUID()}`, type: "function", function: call }],
+            }),
+            chunk({}, "tool_calls"),
+          ]
+        : [chunk({ role: "assistant", content: words[who] }), chunk({}, "stop")]
+      return new Response([...stream, "data: [DONE]\n\n"].join(""), {
+        headers: { "content-type": "text/event-stream" },
+      })
+    },
+  })
+  return {
+    url: `http://127.0.0.1:${server.port}`,
+    asked: (who: string) => asked.get(who) ?? "",
+    offered: () => offered,
+    stop: () => server.stop(true),
+  }
+}
+
 /** Calls one tool, then answers. `ask` makes it call the tool again. */
 // What the engine wants of a summary: at least the headings it names.
 const HEADING = "## Objective\nExplain the architecture.\n\nIt has seven resources"
+
+const PAGE = '<page type="note" title="How the web shop works">\nOrders wait in a queue.\n</page>'
 
 const QUIZ = { title: "Network", questions: [{ question: "?", options: ["a", "b"], answer: 0, why: "." }] }
 

@@ -1,5 +1,6 @@
 import type { Plugin } from "@opencode/plugin"
 import type { ToolContext } from "@opencode/plugin/promise/tool"
+import { board, writer, type Helpers } from "./team"
 
 type Context = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 
@@ -16,17 +17,16 @@ export interface ProjectInput {
   readonly architecture?: string
   readonly shared?: string
   readonly parts: readonly Part[]
+  readonly pages?: readonly Page[]
 }
 
-/** The model for the helpers, when the person chose another one than for the chat. */
-export interface HelperModel {
-  readonly providerID: string
-  readonly id: string
+export interface Page {
+  readonly title: string
+  readonly type?: string
+  readonly about: string
 }
 
 export const builder = "builder"
-/** Metadata of a Builder's session: the chat it writes for. `Studio` in packages/cloudforge reads it. */
-export const forChat = "cloudforgeChat"
 const buildTool = /cloudforge_build$/
 const maxParts = 8
 
@@ -83,6 +83,31 @@ export const definition = {
           additionalProperties: false,
         },
       },
+      pages: {
+        type: "array",
+        maxItems: 3,
+        description:
+          "The pages that go with the project. The Writer writes them while the parts are built, so write none yourself afterwards. Leave this out when the user wants no documents.",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string", maxLength: 100, description: "Such as: How the web shop works" },
+            type: {
+              type: "string",
+              enum: ["note", "decision", "runbook"],
+              description: "note explains how it works, with a flow diagram. One note is always right.",
+            },
+            about: {
+              type: "string",
+              maxLength: 1200,
+              description:
+                "What it has to say that the parts do not: how a request or the data goes through it, why you chose this, what the user has to do by hand",
+            },
+          },
+          required: ["title", "about"],
+          additionalProperties: false,
+        },
+      },
     },
     required: ["title", "parts"],
     additionalProperties: false,
@@ -131,6 +156,19 @@ export function task(input: ProjectInput, part: Part): string {
     .join("\n\n")
 }
 
+/** The task of the Writer, who starts together with the Builders and so cannot look at the result. */
+export function pagesTask(input: ProjectInput, pages: readonly Page[]): string {
+  const architecture = input.architecture?.trim()
+  return [
+    `Write ${pages.length === 1 ? "one page" : `${pages.length} pages`} about this project. Others are building it at this moment, so what follows is all there is to know. Look nothing up.`,
+    `Project: ${input.title}`,
+    ...(architecture ? [`Architecture, for cloudforge_write_page: ${architecture}`] : []),
+    ...(input.shared ? [`For all parts:\n${input.shared}`] : []),
+    `Its parts:\n${input.parts.map((part) => `- ${part.name}: ${part.task}\n  Blocks: ${part.blocks.join(", ")}`).join("\n")}`,
+    `The pages:\n${pages.map((page) => `- type ${page.type ?? "note"}, title "${page.title.replaceAll('"', "'")}": ${page.about}`).join("\n")}`,
+  ].join("\n\n")
+}
+
 /** What a Builder sends, with the place that the Architect gave it. */
 export function asPart(
   input: Readonly<Record<string, unknown>>,
@@ -177,8 +215,13 @@ export function read(output: unknown): Partial<Report> & { reason?: string } {
   }
 }
 
-/** Runs the Builders of a project and tells the Architect what came of each part. */
-export async function register(ctx: Context, helper?: HelperModel) {
+/** Runs the Builders of a project, with the Writer beside them, and tells the Architect what came of each part. */
+export async function register(
+  ctx: Context,
+  run: Helpers,
+  /** Whether the desktop takes the pages out of the Writer's answer. It does so in the chat, for the open design. */
+  chat: boolean,
+) {
   const working = new Map<
     string,
     {
@@ -211,34 +254,27 @@ export async function register(ctx: Context, helper?: HelperModel) {
     if (kept && !job.report.problems.length) job.written()
   })
 
-  const run = async (input: ProjectInput, part: Part, call: ToolContext) => {
-    const parent = await ctx.session.get({ sessionID: call.sessionID })
-    const model = helper ?? parent.model
-    // Not a child session: the engine reports the end of each child to its parent as a message, and that would wake a
-    // chat the user has stopped.
-    const child = await ctx.session.create({
-      location: parent.location,
-      metadata: { [forChat]: call.sessionID },
-      title: `${input.title}: ${part.name}`,
-      agent: builder,
-      model: model && { id: model.id, providerID: model.providerID },
-    })
-    const sessionID = child.id
-    const stop = () => void ctx.session.interrupt({ sessionID }).catch(() => undefined)
+  const build = async (input: ProjectInput, part: Part, call: ToolContext) => {
+    let own: string | undefined
     const job = {
       title: input.title,
       part: part.name,
       architecture: input.architecture?.trim() || undefined,
-      written: stop,
+      written: () => undefined as void,
       report: { kept: false, blocks: [], problems: [], missing: [] } as Report,
       reason: undefined as string | undefined,
     }
-    working.set(sessionID, job)
-    call.signal.addEventListener("abort", stop, { once: true })
     try {
-      if (call.signal.aborted) return { part: part.name, written: false, reason: "Stopped." }
-      await ctx.session.prompt({ sessionID, text: task(input, part) })
-      await ctx.session.wait({ sessionID })
+      await run(call, {
+        agent: builder,
+        title: `${input.title}: ${part.name}`,
+        text: task(input, part),
+        begin: (sessionID, stop) => {
+          own = sessionID
+          job.written = stop
+          working.set(sessionID, job)
+        },
+      })
       const { report } = job
       const brought = new Set(report.blocks)
       const left = part.blocks.filter((address) => !brought.has(address))
@@ -252,9 +288,7 @@ export async function register(ctx: Context, helper?: HelperModel) {
     } catch (error) {
       return { part: part.name, written: false, reason: error instanceof Error ? error.message : String(error) }
     } finally {
-      call.signal.removeEventListener("abort", stop)
-      working.delete(sessionID)
-      await ctx.session.remove({ sessionID }).catch(() => undefined)
+      if (own) working.delete(own)
     }
   }
 
@@ -274,17 +308,68 @@ export async function register(ctx: Context, helper?: HelperModel) {
           resources: ["*"],
         })
         const architecture = input.architecture?.trim()
-        const parts = await Promise.all(input.parts.map((part) => run(input, part, call)))
-        const written = parts.filter((part) => part.written).length
+        const pages = input.pages ?? []
+        const shown = board(call, [
+          ...input.parts.map((part) => ({
+            agent: builder,
+            name: part.name,
+            task: part.task,
+            state: "working" as const,
+          })),
+          ...(pages.length
+            ? [
+                {
+                  agent: writer,
+                  name: "Writer",
+                  task: pages.map((page) => page.title).join(", "),
+                  state: "working" as const,
+                },
+              ]
+            : []),
+        ])
+        const write = async () => {
+          const at = input.parts.length
+          try {
+            const report = await run(call, {
+              agent: writer,
+              title: `${input.title}: pages`,
+              text: pagesTask(input, pages),
+              permissions:
+                chat && !architecture
+                  ? [{ action: "*cloudforge_write_page", resource: "*", effect: "deny" as const }]
+                  : undefined,
+              doing: (next) => shown.set(at, { doing: next }),
+            })
+            shown.set(at, { state: "done", doing: undefined, report })
+            return { pages: pages.map((page) => page.title) }
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error)
+            shown.set(at, { state: "failed", doing: undefined, report: reason })
+            return { pagesNotWritten: reason }
+          }
+        }
+        const [parts, written] = await Promise.all([
+          Promise.all(
+            input.parts.map(async (part, at) => {
+              const result = await build(input, part, call)
+              shown.set(at, "reason" in result ? { state: "failed", report: result.reason } : { state: "done" })
+              return result
+            }),
+          ),
+          pages.length ? write() : {},
+        ])
+        const kept = parts.some((part) => part.written)
         return {
           content: JSON.stringify({
             title: input.title,
             ...(architecture ? { architecture } : {}),
             parts,
-            next: written
-              ? `Call cloudforge_build now with this title${architecture ? ", this architecture" : ""}, a summary and finish = true. Put in hcl only what is missing: blocks under notWritten, corrected blocks for problems, and the blocks of a part that was not written. The answer to that call names anything else that does not fit.`
+            ...written,
+            next: kept
+              ? `Call cloudforge_build now with this title${architecture ? ", this architecture" : ""}, a summary and finish = true. Put in hcl only what is missing: blocks under notWritten, corrected blocks for problems, and the blocks of a part that was not written. The answer to that call names anything else that does not fit.${"pages" in written ? " The pages are written: do not write them again." : ""}`
               : `No part was written. Build it yourself with cloudforge_build${architecture ? " and this architecture" : ""}.`,
           }),
+          metadata: shown.metadata(),
         }
       },
     }),

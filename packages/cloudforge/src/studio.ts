@@ -30,6 +30,19 @@ export interface Model {
   readonly pictures?: boolean
 }
 
+/** One of the agents that work for a chat (`Member` in the plugin), in the order they were given their part. */
+export interface Member {
+  readonly agent: string
+  readonly name: string
+  readonly task: string
+  readonly state: "waiting" | "working" | "done" | "failed"
+  /** The places in the list, from 1, of the agents whose reports it waits for. */
+  readonly after?: readonly number[]
+  readonly doing?: { readonly tool: string; readonly about?: string }
+  /** What it reported, or why it failed. Pages it wrote are in it as `<page>`. */
+  readonly report?: string
+}
+
 /** A picture that goes along with a message. */
 export interface Picture {
   /** A `data:` address with the picture in it. */
@@ -61,6 +74,7 @@ export type Item =
       readonly status: "done" | "failed"
       readonly input?: unknown
       readonly output?: string
+      readonly team?: readonly Member[]
     }
 
 /**
@@ -134,6 +148,8 @@ export type Event =
       readonly status: "started" | "running" | "done" | "failed"
       readonly input?: unknown
       readonly output?: string
+      /** The agents that this call put to work, whenever something about them changes. */
+      readonly team?: readonly Member[]
     }
   /** A piece of a tool's input, while the model writes it. */
   | {
@@ -380,6 +396,15 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         .filter((agent) => agent.mode !== "subagent" && !agent.hidden)
         .map((agent) => ({ id: String(agent.id), name: String(agent.name), description: agent.description }))
         .toSorted((a, b) => rank(a.id) - rank(b.id))
+    },
+
+    /** The agents that the one in the chat can hand work to, as its tool lists them. A person names them with "@". */
+    async mates(): Promise<Agent[]> {
+      const list = await client.agent.list({ location })
+      return list.data
+        .filter((agent) => mates.includes(agent.id) || (agent.mode === "all" && !agent.hidden))
+        .map((agent) => ({ id: String(agent.id), name: String(agent.name), description: agent.description }))
+        .toSorted((a, b) => place(a.id) - place(b.id))
     },
 
     async models(): Promise<{ readonly models: Model[]; readonly default?: Model }> {
@@ -682,6 +707,10 @@ function chosen(model: Model) {
   return { id: model.id, providerID: model.providerID, ...(model.level ? { variant: model.level } : {}) }
 }
 
+/** `mates` in the plugin. The agents a person added have the mode "all". */
+const mates = ["reviewer", "writer", "troubleshooter", "architect"]
+const place = (id: string) => (mates.includes(id) ? mates.indexOf(id) : mates.length)
+
 const order = ["architect", "troubleshooter", "build", "plan", "teach"]
 
 function rank(id: string) {
@@ -732,6 +761,7 @@ export function shown(message: Message): Item[] {
         status: done ? "done" : "failed",
         input: state.status === "streaming" ? undefined : state.input,
         output: output?.slice(0, MAX_OUTPUT),
+        ...(state.status === "completed" || state.status === "error" ? teamOf(state.metadata) : {}),
       },
     ]
   })
@@ -755,6 +785,36 @@ export function shown(message: Message): Item[] {
 function chatOf(session: { readonly metadata?: Readonly<Record<string, unknown>> }) {
   const chat = session.metadata?.cloudforgeChat
   return typeof chat === "string" ? chat : undefined
+}
+
+const states = new Set(["waiting", "working", "done", "failed"])
+
+/** The agents in the metadata of a tool call. Any plugin can write metadata, so what does not fit is left out. */
+function teamOf(metadata: unknown): { team?: Member[] } {
+  const list = (metadata as { team?: unknown } | undefined)?.team
+  if (!Array.isArray(list)) return {}
+  const team = list.flatMap((item: Partial<Member> | null): Member[] => {
+    if (typeof item?.agent !== "string" || typeof item.name !== "string" || !states.has(String(item.state))) return []
+    return [
+      {
+        agent: item.agent,
+        name: item.name,
+        task: typeof item.task === "string" ? item.task : "",
+        state: item.state!,
+        ...(Array.isArray(item.after) ? { after: item.after.filter((at) => Number.isInteger(at)) } : {}),
+        ...(typeof item.doing?.tool === "string"
+          ? {
+              doing: {
+                tool: item.doing.tool,
+                ...(typeof item.doing.about === "string" ? { about: item.doing.about } : {}),
+              },
+            }
+          : {}),
+        ...(typeof item.report === "string" ? { report: item.report } : {}),
+      },
+    ]
+  })
+  return team.length ? { team } : {}
 }
 
 type Raw = { readonly type: string; readonly data?: unknown }
@@ -804,6 +864,18 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
       status: "running",
       input: data.input,
     }
+  if (event.type === "session.tool.progress") {
+    const found = teamOf(data.metadata)
+    if (!found.team) return undefined
+    return {
+      type: "tool",
+      sessionID,
+      id: String(data.id),
+      name: names.get(String(data.id)),
+      status: "running",
+      ...found,
+    }
+  }
   if (event.type === "session.tool.success" || event.type === "session.tool.failed") {
     const name = names.get(String(data.id))
     names.delete(String(data.id))
@@ -815,6 +887,7 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
       name,
       status: failed ? "failed" : "done",
       output: failed ? String((data.error as { message?: string })?.message ?? "") : text(data.content),
+      ...teamOf(data.metadata),
     }
   }
   if (event.type === "form.created") {

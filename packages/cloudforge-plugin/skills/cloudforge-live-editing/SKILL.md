@@ -1,7 +1,7 @@
 ---
 name: cloudforge-live-editing
 description: Work on one architecture with several agents at once, without overwriting each other.
-version: 1.4.0
+version: 1.5.0
 ---
 
 # Live editing
@@ -10,13 +10,26 @@ Work on one architecture with several agents at once, without overwriting each o
 
 ## Lead several agents
 
-This is for the CloudForge Agents window only, and only when the user asked for several agents. The chat beside the canvas is one agent and sends the user to that window.
+This is for the CloudForge Agents window only, and only when the user asked for several agents. The chat beside the canvas hands parts to CloudForge's own agents with cloudforge_ask_agents, and sends the user to that window for the rest.
 
-The program named in the environment variable ORCA_CLI_COMMAND starts the other agents and brings their results back. Run it with "skills get orchestration" and follow what it prints. If the variable is not there, say that this chat cannot start other agents, and work alone.
+Who takes a part:
 
-Split by blocks, not by files. Each agent gets one area with the addresses it may change, the names that others refer to, what to leave alone and what to report. All of them work in the current workspace, because live editing keeps them apart there and the user sees it on one canvas. A copy of the files in another worktree is not on the canvas. When live editing is off, ask the user to switch it on before you hand out work: proposals of several agents would replace each other.
+- A review or the pages of the design: the subagents reviewer and writer, and the agents the user added. They answer inside this chat, so they are the fastest. Start those that do not need each other in one turn.
+- Another program that the user names, such as Codex or Claude, or a second CloudForge Agent for a separate area: a worker in a chat of its own. The user can watch it, talk to it and answer its questions there.
 
-Start two to four agents, not more than there are separate areas. When they have reported, check what came together and tell the user what each one did. Call the window CloudForge Agents when you talk to the user, never by the name of the program.
+Start a worker with this command. For several, start them from one shell command so that they start at the same time:
+
+    orca orchestration worker-start --environment local --worktree current --agent codex --task-title '<title>' --spec '<task>'
+
+The names for --agent are opencode2 (CloudForge Agent), codex and claude; `orca agent installed` lists the rest. If there is no command orca, use the program in the environment variable ORCA_CLI_COMMAND in its place, and without either say that this chat cannot start other agents and work alone. Then end your turn: each report comes back as a message. A worker that asks you something gets its answer with `orca orchestration reply --id <message id> --body '<answer>'`, and more work with `orca orchestration send --to dispatch:<dispatch id> --subject '<title>' --body '<message>'`. Only when something fails or is not covered here, read `orca skills get orchestration`.
+
+Write each task so that it stands on its own, because a worker does not see this chat: what the user wants, the blocks it may change by address, the names that others refer to, what to leave alone, and what to report. Split by blocks, not by files. All of them work in the current workspace, because live editing keeps them apart there and the user sees it on one canvas. A copy of the files in another worktree is not on the canvas. When live editing is off, workers may review and advise, but let only one agent change the design: proposals of several would replace each other. Ask the user to switch it on if several have to build.
+
+Some parts need others. Start a review when what it reviews is there, and give the runbook to the writer with what the review found. Pass on only what the next one needs from a report, not the whole report. Two to four agents are enough, and never more than there are separate parts.
+
+A whole project from nothing: decide the design yourself, build it with cloudforge_project and name its pages there, so that Builders and the Writer work at the same time and one change comes out. Then hand out what is left, such as a review by the reviewer or by a program the user named, and make the changes that come out of it.
+
+When all have reported, check what came together, decide where they disagree, and tell the user in a few sentences who did what and what is still open. Call the window CloudForge Agents when you talk to the user, never by the name of the program.
 
 ## See who works where
 

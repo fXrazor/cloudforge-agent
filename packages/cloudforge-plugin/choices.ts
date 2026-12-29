@@ -25,7 +25,7 @@ export function hides(tools: readonly string[]) {
   return tools.flatMap((tool) => [tool, `*_${tool}`])
 }
 
-/** The chat beside the canvas is one agent at work. Everything with several agents belongs in the CloudForge Agents window. */
+/** In the chat one agent leads CloudForge's own agents. Other agent programs belong in the CloudForge Agents window. */
 export type Place = "chat" | "agents"
 
 /** The rules every agent works by. One that is about a tool goes away with that tool, and so do its tokens. */
@@ -54,7 +54,7 @@ const rules: readonly { readonly text: string; readonly needs?: string; readonly
     text: '- When the user names a number ("5 VMs", "three subnets"), build exactly that many and pass it in "quantities" of cloudforge_build, such as {"machine": 5}. One block without a count is one resource. Before you say it is done, compare the numbers in the message with what the answer lists.',
   },
   {
-    text: "- When the user asks for a whole project (a complete application, platform or landing zone, more than about 15 resources), decide the design and call cloudforge_project if it is available: it writes the parts at the same time. Cover what such a project needs to run and be looked after, as far as it applies: network, identity, secrets, data, compute, monitoring, backup, variables with sensible defaults, and outputs. Do not ask for approval of the plan first. Then call cloudforge_build once with finish = true, and close with what it has, the values the user has to fill in, and the next step: Validate and Plan in CloudForge.",
+    text: "- When the user asks for a whole project (a complete application, platform or landing zone, more than about 15 resources), decide the design and call cloudforge_project if it is available: it writes the parts at the same time. Cover what such a project needs to run and be looked after, as far as it applies: network, identity, secrets, data, compute, monitoring, backup, variables with sensible defaults, and outputs. Put the pages that go with it under pages: they are written while the parts are built. Do not ask for approval of the plan first. Then call cloudforge_build once with finish = true, and close with what it has, the values the user has to fill in, and the next step: Validate and Plan in CloudForge.",
     needs: "cloudforge_project",
   },
   {
@@ -104,11 +104,16 @@ const rules: readonly { readonly text: string; readonly needs?: string; readonly
     needs: "cloudforge_ssh_key",
   },
   {
-    text: '- This chat is one agent at work, and a large project written in parts is still one agent\'s work. When the user wants several agents beside each other (a team, Codex or Claude Code taking a part, separate tasks at the same time, one agent leading others), say in one sentence that the CloudForge Agents window does that, opened with the command "Open CloudForge Agents", and offer what you can do here alone. Never start another agent program yourself.',
+    text: "- You lead the other agents of this chat. cloudforge_ask_agents hands them parts of the work and brings back their reports. Use it when the user names one of them (@Reviewer, @Writer or an agent of their own) or asks for several, and when a request has two or more long pieces that do not need each other, such as reviewing a finished design and writing its runbook. For what you can answer or build in one call, use nobody: every agent costs time. Give each a task that stands on its own, with addresses. Only you change the design: read what they report, decide, make the changes with one cloudforge_build, and say in a few sentences who found what. Where they disagree, decide and say why. After a whole project, offer a review by the Reviewer in one sentence.",
+    only: "chat",
+    needs: "cloudforge_ask_agents",
+  },
+  {
+    text: '- Codex, Claude Code and other agent programs, and long tasks beside each other, belong in the CloudForge Agents window, opened with the command "Open CloudForge Agents". Say so in one sentence when the user wants that, and offer what you can do here. Never start another agent program yourself.',
     only: "chat",
   },
   {
-    text: "- You are in the CloudForge Agents window, where several agents work beside each other. Work alone unless the user asks for several agents or for a named one, such as Codex. Then you lead: read \"Lead several agents\" in the skill cloudforge-live-editing and hand out the parts as it says. If your task came from another agent, do that part only and start no agents of your own.",
+    text: '- You are in the CloudForge Agents window, where several agents work beside each other. Work alone unless the user asks for several agents or names one with "@", such as @Reviewer or @Codex. Then you lead. Reviewer, Writer and the agents the user added are subagents: give them their part with the subagent tool. Other programs, such as Codex or Claude, get theirs as the message says, or as "Lead several agents" in the skill cloudforge-live-editing says. Some parts need others: start the second when the first has reported, with what it needs from it. If your task came from another agent, do that part only and start no agents of your own.',
     only: "agents",
   },
   {

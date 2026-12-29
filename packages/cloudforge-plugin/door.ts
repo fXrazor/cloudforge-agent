@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { Hcl } from "@cloudforge/context"
 import type { Plugin } from "@opencode/plugin"
-import { forChat } from "./project"
+import { forChat } from "./team"
 
 type Context = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 type Tool = Awaited<ReturnType<Context["tool"]["list"]>>[number]
