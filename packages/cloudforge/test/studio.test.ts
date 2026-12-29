@@ -119,6 +119,23 @@ describe("Studio", () => {
       expect(events.some((event) => event.type === "compacted")).toBe(true)
       // The summary is for the model. A person still finds the whole chat.
       expect((await studio.read(session.id)).items).toEqual(transcript.items)
+      // The steps come back with the chat, not only what was said.
+      expect(transcript.items.find((item) => item.kind === "tool")).toMatchObject({
+        name: "cloudforge_brief",
+        status: "done",
+      })
+      const named = await studio.create({ agent: "architect", model: tiny })
+      await studio.rename(named.id, "Hub network")
+      expect((await studio.read(named.id)).title).toBe("Hub network")
+      const nextDoor = Studio.connect(engine, dataRoot)
+      expect(await nextDoor.history()).toEqual([])
+      expect((await nextDoor.history(undefined, true)).find((item) => item.id === named.id)).toMatchObject({
+        title: "Hub network",
+        directory: root,
+      })
+      await expect(nextDoor.remove(named.id)).rejects.toThrow()
+      await studio.remove(named.id)
+      expect((await studio.history()).some((item) => item.id === named.id)).toBe(false)
       const branch = await studio.branch(session.id)
       expect(branch.id).not.toBe(session.id)
       await expect(studio.branch(session.id, "unknown")).rejects.toThrow()
@@ -183,7 +200,7 @@ describe("Studio", () => {
               models: {
                 tiny: {
                   name: "Tiny",
-                  capabilities: { tools: true, input: ["text"], output: ["text"] },
+                  capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
                   limit: { context: 200_000, output: 4096 },
                 },
               },
@@ -237,6 +254,16 @@ describe("Studio", () => {
       await idle(1)
       expect(events).toContainEqual({ type: "answered", sessionID: session.id, id: second.id, skipped: true })
       expect(model.requests.at(-1)).toContain("skipped this question")
+
+      // A picture goes to a model that can look at it, and is there again when the chat is opened later.
+      expect(tiny.pictures).toBe(true)
+      const picture = { uri: `data:image/png;base64,${DOT}`, name: "sketch.png" }
+      await studio.prompt(session.id, "Build this sketch", false, [picture])
+      await idle(2)
+      expect(model.requests.at(-1)).toContain("data:image/")
+      const items = (await studio.read(session.id)).items
+      expect(items.findLast((item) => item.kind === "user")).toMatchObject({ pictures: [{ name: "sketch.png" }] })
+      await expect(studio.prompt(session.id, "And this", false, [{ uri: "file:///etc/hosts" }])).rejects.toThrow()
 
       stop.abort()
       await engine.stop()
@@ -649,6 +676,9 @@ function projectModel() {
 /** Calls one tool, then answers. `ask` makes it call the tool again. */
 // What the engine wants of a summary: at least the headings it names.
 const HEADING = "## Objective\nExplain the architecture.\n\nIt has seven resources"
+
+/** A red picture of 8 by 8. */
+const DOT = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC"
 
 function fakeModel(call: { name: string; arguments: string } = { name: "cloudforge_brief", arguments: "{}" }) {
   const requests: string[] = []
