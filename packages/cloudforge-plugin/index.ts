@@ -158,6 +158,14 @@ export default Plugin.define({
           // Reads can run again after a suspend; a comment must not be pinned twice.
           options: { codemode: { idempotent: !Tools.writes.has(definition.name) } },
           execute: async (input, call) => {
+            // The engine asks this by itself only for tools of a server. A side question is refused here.
+            if (Tools.writes.has(definition.name))
+              await ctx.permission.assert({
+                sessionID: call.sessionID,
+                agent: call.agent,
+                action: definition.name,
+                resources: ["*"],
+              })
             const session = seen.get(call.sessionID) ?? new Set<string>()
             seen.set(call.sessionID, session)
             const author = agents[call.agent as keyof typeof agents]?.name ?? call.agent

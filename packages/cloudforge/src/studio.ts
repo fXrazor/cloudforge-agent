@@ -324,7 +324,11 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     async read(sessionID: string) {
       const session = await checked(sessionID)
       const messages = await conversation(sessionID)
-      const items = messages.flatMap(shown)
+      // A side question starts with a copy of its chat. Its own part begins after the note about that.
+      const own = messages.findLastIndex(
+        (message) => message.type === "synthetic" && message.metadata?.notice === "side-thread",
+      )
+      const items = messages.slice(own + 1).flatMap(shown)
       return {
         items,
         title: session.title,
@@ -332,6 +336,26 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         model: session.model,
         elsewhere: elsewhere(sessionID, session.time, await active()),
       }
+    },
+
+    /**
+     * Asks something beside the chat. The answer comes in a chat of its own that knows this one and can look things up,
+     * but is refused every tool that changes something. The agent of this chat goes on meanwhile.
+     */
+    async aside(sessionID: string, question: string) {
+      await checked(sessionID)
+      return { id: String((await client.experimental.session.side.create({ sessionID, question })).id) }
+    },
+
+    /** The side questions of a chat, newest first. */
+    async asides(sessionID: string) {
+      await checked(sessionID)
+      const list = await client.experimental.session.side.list({ sessionID })
+      return list.map((side) => ({
+        id: String(side.id),
+        title: side.title ?? "Side question",
+        updated: Number(side.time.updated),
+      }))
     },
 
     // Fork before a user message. Reverting a session can restore files and is never appropriate here.

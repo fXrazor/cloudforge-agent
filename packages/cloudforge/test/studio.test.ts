@@ -273,6 +273,95 @@ describe("Studio", () => {
     { timeout: 120_000 },
   )
 
+  test(
+    "answers a side question while the chat goes on, and lets it change nothing",
+    async () => {
+      const model = fakeModel({ name: "cloudforge_brief", arguments: "{}" })
+      const writer = fakeModel({ name: "cloudforge_quiz", arguments: JSON.stringify(QUIZ) })
+      const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-aside-"))
+      const provider = (name: string, url: string) => ({
+        name,
+        env: ["CLOUDFORGE_FAKE_MODEL_KEY"],
+        package: "@opencode/ai/providers/openai-compatible",
+        settings: { baseURL: `${url}/v1` },
+        models: {
+          tiny: {
+            name,
+            capabilities: { tools: true, input: ["text"], output: ["text"] },
+            limit: { context: 200_000, output: 4096 },
+          },
+        },
+      })
+      const engine = await Engine.start({
+        dataRoot,
+        cwd: root,
+        ...sourceEngine({ CLOUDFORGE_FAKE_MODEL_KEY: "test" }),
+        extras: {
+          plugin: { dir: path.join(import.meta.dir, "../../cloudforge-plugin") },
+          providers: { fake: provider("Fake", model.url), writer: provider("Writer", writer.url) },
+        },
+      })
+      const studio = Studio.connect(engine, root)
+      const events: Studio.Event[] = []
+      const stop = new AbortController()
+      void studio.events((event) => events.push(event), stop.signal)
+      const until = async <T>(read: () => T | undefined | false | Promise<T | undefined | false>): Promise<T> => {
+        const deadline = Date.now() + 30_000
+        while (Date.now() < deadline) {
+          const found = await read()
+          if (found) return found
+          await Bun.sleep(100)
+        }
+        throw new Error(`Timed out: ${JSON.stringify(events)}`)
+      }
+      const idle = (id: string, count = 1) =>
+        until(() => events.filter((event) => event.type === "idle" && event.sessionID === id).length >= count)
+      const find = (id: string) => async () => (await studio.models()).models.find((item) => item.providerID === id)
+      const [reads, writes] = [await until(find("fake")), await until(find("writer"))]
+      await until(async () => (await studio.agents()).some((agent) => agent.id === "architect"))
+      const chat = await studio.create({ agent: "architect", model: reads })
+      await studio.prompt(chat.id, "What is in this architecture?")
+      await idle(chat.id)
+
+      // The model of the side question tries to change something. In the chat itself it could.
+      await studio.switchModel(chat.id, writes)
+      const side = await studio.aside(chat.id, "What does the gateway do?")
+      await idle(side.id)
+      const { items } = await studio.read(side.id)
+      expect(items[0]).toMatchObject({ kind: "user", text: "What does the gateway do?" })
+      expect(items.find((item) => item.kind === "tool")).toMatchObject({
+        name: "cloudforge_quiz",
+        status: "failed",
+        output: expect.stringContaining("side thread"),
+      })
+      expect(await studio.asides(chat.id)).toMatchObject([{ id: side.id, title: "What does the gateway do?" }])
+      expect((await studio.history()).map((item) => item.id)).toEqual([chat.id])
+      expect((await studio.read(chat.id)).items.filter((item) => item.kind === "user")).toHaveLength(1)
+
+      // Asked while the agent of the chat is still at work.
+      await studio.switchModel(chat.id, reads)
+      const release = model.hold()
+      await studio.prompt(chat.id, "Go on")
+      await until(() => events.filter((event) => event.type === "busy" && event.sessionID === chat.id).length > 1)
+      await studio.switchModel(side.id, writes)
+      await studio.prompt(side.id, "And the firewall?")
+      await idle(side.id, 2)
+      expect(events.filter((event) => event.type === "idle" && event.sessionID === chat.id)).toHaveLength(1)
+      release()
+      await idle(chat.id, 2)
+
+      await studio.remove(chat.id)
+      await expect(studio.read(side.id)).rejects.toThrow()
+
+      stop.abort()
+      await engine.stop()
+      model.stop()
+      writer.stop()
+      await rm(dataRoot, { recursive: true, force: true })
+    },
+    { timeout: 120_000 },
+  )
+
   // The chat and CloudForge Agents each run an engine on the same data. A chat that one of them works on is marked for
   // the other, and a copy of it goes on alone. What is said meanwhile reaches the agent before its next step.
   test(
@@ -676,6 +765,8 @@ function projectModel() {
 /** Calls one tool, then answers. `ask` makes it call the tool again. */
 // What the engine wants of a summary: at least the headings it names.
 const HEADING = "## Objective\nExplain the architecture.\n\nIt has seven resources"
+
+const QUIZ = { title: "Network", questions: [{ question: "?", options: ["a", "b"], answer: 0, why: "." }] }
 
 /** A red picture of 8 by 8. */
 const DOT = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC"
