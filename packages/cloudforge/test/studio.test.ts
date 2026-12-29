@@ -704,7 +704,7 @@ describe("Studio", () => {
 
   // An OpenAI key in the environment is not a ChatGPT subscription, and Claude needs an explicit connection.
   test(
-    "lists Claude and ChatGPT accounts without counting environment keys",
+    "lists Claude, ChatGPT, Google AI Ultra, GitHub Copilot, and OpenCode accounts without counting environment keys",
     async () => {
       const dataRoot = await mkdtemp(path.join(os.tmpdir(), "cloudforge-accounts-"))
       const engine = await Engine.start({
@@ -716,7 +716,7 @@ describe("Studio", () => {
       const deadline = Date.now() + 60_000
       const listed = async (): Promise<Studio.Account[]> => {
         const list = await studio.accounts().catch(() => [])
-        if (list.length === 2 || Date.now() > deadline) return list
+        if (list.length === 5 || Date.now() > deadline) return list
         await Bun.sleep(250)
         return listed()
       }
@@ -724,9 +724,12 @@ describe("Studio", () => {
       await engine.stop()
       await rm(dataRoot, { recursive: true, force: true })
 
-      expect(list.map((account) => account.id)).toEqual(["claude", "chatgpt"])
+      expect(list.map((account) => account.id)).toEqual(["claude", "chatgpt", "google", "copilot", "opencode"])
       expect(list.find((account) => account.id === "chatgpt")).toMatchObject({ providerID: "openai", connected: false })
       expect(list.find((account) => account.id === "claude")).toMatchObject({ providerID: "claude-agent" })
+      expect(list.find((account) => account.id === "google")).toMatchObject({ providerID: "google-ai-plan", connected: false })
+      expect(list.find((account) => account.id === "copilot")).toMatchObject({ providerID: "github-copilot", connected: false })
+      expect(list.find((account) => account.id === "opencode")).toMatchObject({ providerID: "opencode", connected: false })
     },
     { timeout: 90_000 },
   )
@@ -769,7 +772,7 @@ describe("Studio", () => {
       const studio = Studio.connect(engine, root)
       await until(
         () => studio.accounts(),
-        (list) => list.length === 2,
+        (list) => list.length === 5,
       )
       expect(await studio.connectLocal(["chatgpt"])).toEqual(["chatgpt"])
       const chatgpt = (await studio.accounts()).find((account) => account.id === "chatgpt")

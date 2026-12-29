@@ -8,6 +8,13 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30, 
 
 **28 December, evening:** pull requests 38 and 39 are on `dev` too. They belong with cloudforge-backend 79 to 82 and cloudforge-code 170 to 175. The OpenCode usage graph has its own thread and is not in here.
 
+## Sign-in providers: Google AI Ultra, GitHub Copilot, and OpenCode, 29 December 2026
+
+Antigravity, branch `fXrazor/more-signin-providers` (on `5502c868`), draft pull request paired with `cloudforge-code` branch `fXrazor/agent-workspace-providers-and-settings` (not merged, no bundle or installer built).
+
+- **`packages/cloudforge/src/studio.ts`:** Expanded `AccountID` and `accounts` from Claude and ChatGPT to also expose the three OAuth sign-in providers already built into OpenCode core: **Google AI Ultra plan** (`google-ai-plan`, method `google`), **GitHub Copilot** (`github-copilot`, method `device`), and **OpenCode** (`opencode`, method `device`). Added generic `signIn(id, answer?)`, optional `id` parameter on `signInStatus` / `completeSignIn` / `cancelSignIn` (defaulting to `"chatgpt"` for compatibility), `disconnectAccount(id)`, and `label` on `Account`.
+- **Checks:** `bun run typecheck` in `packages/cloudforge` (0 errors across 1,191 files) and `bun test test/studio.test.ts` (3 pass, including live engine verification that all 5 sign-in accounts register without counting env API keys). Not run: full `studio.test.ts` suite, live browser OAuth login against external providers, or engine binary bundle build.
+
 ## Agents of the chat that work together, 29 December 2026
 
 Pull request 43, merged on 29 December. It goes with cloudforge-code 182 and cloudforge-orca 9. The reasons are decisions 82 and 83 there.
