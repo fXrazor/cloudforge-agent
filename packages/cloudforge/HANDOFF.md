@@ -10,7 +10,7 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30, 
 
 ## Agents of the chat that work together, 29 December 2026
 
-Pull request 43, open. It goes with cloudforge-code 182 and cloudforge-orca 9, and this one goes first. The reasons are decisions 82 and 83 there.
+Pull request 43, merged on 29 December. It goes with cloudforge-code 182 and cloudforge-orca 9. The reasons are decisions 82 and 83 there.
 
 - **`cloudforge_ask_agents`** (`packages/cloudforge-plugin/team.ts`): the agent of the chat gives up to four parts to the Reviewer, the Writer, the Troubleshooter, the Architect or an agent the person wrote. `after` names earlier parts, whose reports it then reads. `helperRules` keeps a helper from changing, running, asking and handing on. The tool is not there in CloudForge Agents, where the engine's `subagent` does this.
 - **The Writer** is a new agent. It gives its pages as `<page>` blocks in its report, and the desktop files them. Where it has `cloudforge_write_page` it uses that.
