@@ -6,7 +6,8 @@ import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
 import { choices, grounding, hides } from "./choices"
 import { register as openDoor, type Door } from "./door"
 import { load } from "./own-agents"
-import { builder, instructions as builderInstructions, register, type HelperModel } from "./project"
+import { builder, instructions as builderInstructions, register } from "./project"
+import { helpers, mates, register as registerTeam, writer, writerInstructions, type HelperModel } from "./team"
 
 export interface Options {
   /** Terraform root. Defaults to the folder the engine was started in. */
@@ -185,7 +186,8 @@ export default Plugin.define({
       ),
     )
 
-    await register(ctx, options.helperModel)
+    const run = await helpers(ctx, options.helperModel)
+    await register(ctx, run, !options.scopesFile)
     if (options.door)
       await openDoor(
         ctx,
@@ -194,6 +196,8 @@ export default Plugin.define({
         (id) => agents[id as keyof typeof agents]?.name,
       )
 
+    const owned = load(options.agentDirs ?? [])
+    const named = new Map<(typeof owned)[number], string>()
     await ctx.agent.transform((editor) => {
       // Live edits and the guide belong to the Agents window. In the chat their rules would only take room.
       const chatOnly = options.scopesFile ? [] : ["cloudforge_live_status", "cloudforge_get_guide"]
@@ -210,6 +214,16 @@ export default Plugin.define({
           item.permissions.push({ action: `*${tool}`, resource: "*", effect: "allow" }),
         )
       })
+      editor.update(writer, (item) => {
+        item.name = "Writer" as typeof item.name
+        item.mode = "subagent"
+        item.description = "Writes the pages of a design: how it works with a flow diagram, decisions and runbooks."
+        item.system = writerInstructions
+        item.permissions.push({ action: "*", resource: "*", effect: "deny" })
+        ;["cloudforge_explore", "cloudforge_search_docs", "cloudforge_write_page"].forEach((tool) =>
+          item.permissions.push({ action: `*${tool}`, resource: "*", effect: "allow" }),
+        )
+      })
       Object.entries(agents).forEach(([id, agent]) =>
         editor.update(id, (item) => {
           item.name = agent.name as typeof item.name
@@ -223,9 +237,10 @@ export default Plugin.define({
           item.permissions.push({ action: "edit", resource: "*", effect: agent.edit })
         }),
       )
-      load(options.agentDirs ?? []).forEach((own) =>
+      owned.forEach((own) =>
         // An agent of the person never takes the place of one that is there.
         editor.update(editor.get(own.id) ? `my-${own.id}` : own.id, (item) => {
+          named.set(own, String(item.id))
           item.name = own.name as typeof item.name
           item.description = own.description
           item.mode = "all"
@@ -253,6 +268,19 @@ export default Plugin.define({
         }),
       )
     })
+
+    // In the Agents window the engine's own `subagent` does this, and each agent has a tab of its own there.
+    if (!options.scopesFile)
+      await registerTeam(
+        ctx,
+        run,
+        [
+          ...mates,
+          ...owned.map((own) => ({ id: named.get(own) ?? own.id, name: own.name, description: own.description })),
+        ],
+        notInChat,
+        (id) => agents[id as keyof typeof agents]?.name ?? "the agent of this chat",
+      )
 
     await ctx.permission.hook("evaluate", guard)
   },

@@ -10,7 +10,7 @@ Work on one architecture with several agents at once, without overwriting each o
 
 ## Lead several agents
 
-This is for the CloudForge Agents window only, and only when the user asked for several agents. The chat beside the canvas is one agent and sends the user to that window.
+This is for the CloudForge Agents window only, and only when the user asked for several agents. The chat beside the canvas hands parts to CloudForge's own agents with cloudforge_ask_agents, and sends the user to that window for the rest.
 
 The program named in the environment variable ORCA_CLI_COMMAND starts the other agents and brings their results back. Run it with "skills get orchestration" and follow what it prints. If the variable is not there, say that this chat cannot start other agents, and work alone.
 
