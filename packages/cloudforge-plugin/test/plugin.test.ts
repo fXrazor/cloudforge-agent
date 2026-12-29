@@ -184,6 +184,25 @@ describe("what the person turned off", () => {
     }),
   )
 
+  it.live("asks before a command in the Agents window, and leads other agents without asking", () =>
+    Effect.gen(function* () {
+      const folder = mkdtempSync(path.join(tmpdir(), "cf-plugin-asks-"))
+      writeFileSync(path.join(folder, "mine.md"), "---\npermission:\n  bash: deny\n---\nText")
+      yield* load({ scopesFile: path.join(folder, "scopes.json"), agentDirs: [folder] })
+      const agents = yield* Agent.Service
+      const effect = Effect.fnUntraced(function* (id: string, command: string) {
+        const agent = (yield* agents.get(Agent.ID.make(id)))!
+        return Permission.Policy.evaluate(Permission.Policy.fromRules(agent.permissions), "shell", command).effect
+      })
+      for (const id of ["architect", "reviewer"]) {
+        expect(yield* effect(id, "az group delete --name rg-app")).toBe("ask")
+        expect(yield* effect(id, "orca orchestration worker-start --spec x")).toBe("allow")
+        expect(yield* effect(id, "orca terminal send rm")).toBe("ask")
+      }
+      expect(yield* effect("mine", "orca orchestration worker-start --spec x")).toBe("deny")
+    }),
+  )
+
   it.live("turns nothing off when the file is missing or damaged", () =>
     Effect.sync(() => {
       const file = path.join(mkdtempSync(path.join(tmpdir(), "cf-plugin-choices-")), "choices.json")

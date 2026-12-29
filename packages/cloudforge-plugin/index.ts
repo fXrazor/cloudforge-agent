@@ -110,6 +110,16 @@ const notInChat = [
   "cloudforge_cloudforge_list_proposals",
 ]
 
+/**
+ * Commands in the Agents window: a person allows them, once, always, or for the whole chat with "Full access". The
+ * engine's own rule runs them all. Leading other agents goes without asking, because each of them asks for itself.
+ */
+export const asksForCommands = [
+  { action: "shell", resource: "*", effect: "ask" },
+  { action: "shell", resource: "orca orchestration *", effect: "allow" },
+  { action: "shell", resource: "orca skills *", effect: "allow" },
+] as const
+
 const terraformFile = /\.(tf|tfvars|tfstate)(\.[^/\\]*)?$|\.tf\.json$/i
 
 /** Terraform edits go through CloudForge's proposal queue, so a direct file edit is denied for every agent. */
@@ -209,6 +219,7 @@ export default Plugin.define({
           // One agent command for many architectures is the Agents window, where agents do work with files.
           if (!options.scopesFile && agent.mode === "primary")
             notInChat.forEach((action) => item.permissions.push({ action, resource: "*", effect: "deny" }))
+          if (options.scopesFile) item.permissions.push(...asksForCommands)
           item.permissions.push({ action: "edit", resource: "*", effect: agent.edit })
         }),
       )
@@ -220,10 +231,7 @@ export default Plugin.define({
           item.mode = "all"
           item.instructions = `${rules}\n\n${own.instructions}`
           if (options.scopesFile)
-            item.permissions.push(
-              { action: "shell", resource: "*", effect: "ask" },
-              { action: "edit", resource: "*", effect: "ask" },
-            )
+            item.permissions.push(...asksForCommands, { action: "edit", resource: "*", effect: "ask" })
           else
             [...notInChat, "edit"].forEach((action) => item.permissions.push({ action, resource: "*", effect: "deny" }))
           own.denied.forEach((action) => item.permissions.push({ action, resource: "*", effect: "deny" }))
@@ -233,6 +241,7 @@ export default Plugin.define({
       ;["build", "plan", "general", "explore"].forEach((id) => {
         if (!editor.get(id)) return
         editor.update(id, (item) => {
+          if (options.scopesFile) item.permissions.push(...asksForCommands)
           item.instructions =
             typeof item.instructions === "string" ? `${item.instructions}\n\n${rules}` : (item.instructions ?? rules)
         })
