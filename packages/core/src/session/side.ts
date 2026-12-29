@@ -49,9 +49,25 @@ export const ownStart = (messages: ReadonlyArray<SessionMessage.Info>) =>
     messages.findIndex((message) => message.type === "synthetic" && message.metadata?.notice === NOTICE_KIND),
   )
 
+// CloudForge: its tools that only look something up. Any other tool of its own, also one that comes later, can change a
+// design, the canvas or the project, so a side thread is refused it.
+const cloudforgeReads = new Set(
+  [
+    ...["brief", "search", "node", "neighbors", "path", "skill", "review", "impact", "canvas", "comments"],
+    ...["explore", "recall", "search_docs", "service_graph", "explain_resource", "inspect_dependencies"],
+    ...["list_templates", "get_template", "list_proposals", "read_architecture_context", "get_guide"],
+    ...["get_topology_blueprint", "preview_provider_upgrade", "live_status", "live_read"],
+  ].map((name) => `cloudforge_${name}`),
+)
+// The engine puts the name of the server in front of a tool that comes from CloudForge's service.
+const cloudforgeWrite = (action: string) =>
+  action.startsWith("cloudforge_") && !cloudforgeReads.has(action.replace(/^cloudforge_(?=cloudforge_)/, ""))
+
 /** The actions a side thread is refused when it runs a tool, though it still sees the tools that ask for them. */
 export const refused = (action: string, resources: ReadonlyArray<string>) =>
-  action === "edit" || (action === "subagent" && resources.some((agent) => agent !== "explore"))
+  action === "edit" ||
+  cloudforgeWrite(action) ||
+  (action === "subagent" && resources.some((agent) => agent !== "explore"))
 
 export const refusal =
   "This is a /btw side thread, which blocks edit tools and agents other than explore. Describe the change instead, or call handoff to ask the main agent to make it."

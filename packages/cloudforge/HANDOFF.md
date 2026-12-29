@@ -8,6 +8,20 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30, 
 
 **28 December, evening:** pull requests 38 and 39 are on `dev` too. They belong with cloudforge-backend 79 to 82 and cloudforge-code 170 to 175. The OpenCode usage graph has its own thread and is not in here.
 
+## More of the engine for the workbench chat, 29 December 2026
+
+Branch `claude/project-thread-nhc8wa`, open. It goes with the same branch in cloudforge-code, and this one goes first.
+
+`src/studio.ts` has: `history(search, everywhere)` for the chats of every architecture with their `directory`, `rename`, `remove` (refused while another engine works on the chat), `read` with the steps, the thinking and its time, the pictures and the title of a chat, `prompt(…, pictures)` for PNG, JPEG, GIF and WebP as data only, and `pictures` on a model. 
+
+Added later that day, on Dale's word:
+
+- **Side questions:** `aside`, `asides` and `read` of one. `packages/core/src/session/side.ts` refuses every `cloudforge_` tool there that is not on its list of reading tools. That is the one change to OpenCode's own code. A new tool that only reads has to be put on that list by hand.
+- **Permission events** say `required: true` when only a person may answer, such as passing something on from a side question. The option "Approve by itself" in the workbench goes by that.
+- **CloudForge Agents asks before a command** (`asksForCommands` in `packages/cloudforge-plugin/index.ts`). The engine's own rule runs every command, so "Ask for approval" did nothing for our agents. `orca orchestration` and `orca skills` go without asking.
+
+Checked: type checks, 11 tests of `studio.test.ts`, 20 of the plugin, and the built engine in CloudForge Agents on Linux with a stand-in model. Not tried: Windows, a real model.
+
 ## The newest OpenCode, and more for the workbench chat, 28 December 2026
 
 Branch `claude/project-thread-7l0z7m`, open. It goes with the same branch in cloudforge-code, and this one goes first.

@@ -266,6 +266,13 @@ export async function register(ctx: Context, helper?: HelperModel) {
         const input = raw as ProjectInput
         const wrong = problem(input)
         if (wrong) return { content: JSON.stringify({ started: false, reason: wrong }) }
+        // Before any Builder starts: they have sessions of their own, where a side question is no longer known.
+        await ctx.permission.assert({
+          sessionID: call.sessionID,
+          agent: call.agent,
+          action: definition.name,
+          resources: ["*"],
+        })
         const architecture = input.architecture?.trim()
         const parts = await Promise.all(input.parts.map((part) => run(input, part, call)))
         const written = parts.filter((part) => part.written).length

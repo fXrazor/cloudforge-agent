@@ -26,7 +26,42 @@ export interface Model {
   readonly levels?: readonly string[]
   /** The chosen one of `levels`. Without it the engine decides. */
   readonly level?: string
+  /** It can look at pictures. */
+  readonly pictures?: boolean
 }
+
+/** A picture that goes along with a message. */
+export interface Picture {
+  /** A `data:` address with the picture in it. */
+  readonly uri: string
+  readonly name?: string
+}
+
+/** One step of a chat that is opened again, in the shape the panel draws while it happens. */
+export type Item =
+  | {
+      readonly kind: "user"
+      readonly id: string
+      readonly text: string
+      readonly reasoning: string
+      readonly pictures?: readonly Picture[]
+    }
+  | {
+      readonly kind: "assistant"
+      readonly id: string
+      readonly text: string
+      readonly reasoning: string
+      /** How long it thought, in milliseconds, when the model said so. */
+      readonly thought?: number
+    }
+  | {
+      readonly kind: "tool"
+      readonly id: string
+      readonly name: string
+      readonly status: "done" | "failed"
+      readonly input?: unknown
+      readonly output?: string
+    }
 
 /**
  * Subscriptions a person can use in AI Studio besides CloudForge's own model bridge: Claude (the Claude Code login on
@@ -118,6 +153,8 @@ export type Event =
       readonly action: string
       readonly resources: readonly string[]
       readonly message?: string
+      /** Only a person may answer this one, also when everything else is approved by itself. */
+      readonly required?: boolean
     }
   | {
       /** The agent waits for the person's answer. */
@@ -201,6 +238,8 @@ export interface Chat {
   readonly model?: string
   /** An agent works on it in another program, such as CloudForge Agents. */
   readonly elsewhere: boolean
+  /** The folder of the architecture it is about. */
+  readonly directory: string
 }
 
 type Message = Awaited<ReturnType<ReturnType<typeof OpenCode.make>["message"]["list"]>>["data"][number]
@@ -249,39 +288,76 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     time.busy !== undefined && time.busy > (time.idle ?? 0) && !own.has(id)
 
   return {
-    async history(search?: string): Promise<Chat[]> {
+    /** `everywhere`: the chats of all architectures, not only the ones of this folder. */
+    async history(search?: string, everywhere = false): Promise<Chat[]> {
       const [page, own] = await Promise.all([
-        client.session.list({ directory, search, limit: 100, order: "desc" }),
+        client.session.list({
+          ...(everywhere ? {} : { directory }),
+          search,
+          limit: everywhere ? 200 : 100,
+          order: "desc",
+        }),
         active(),
       ])
       return page.data
-        .filter((s) => local(s.location.directory) && !s.parentID && !chatOf(s))
+        .filter((s) => (everywhere || local(s.location.directory)) && !s.parentID && !chatOf(s))
         .map((s) => ({
           id: String(s.id),
           title: s.title ?? "Untitled chat",
           updated: Number(s.time.updated),
           model: s.model ? String(s.model.id) : undefined,
           elsewhere: elsewhere(String(s.id), s.time, own),
+          directory: s.location.directory,
         }))
+    },
+
+    async rename(sessionID: string, title: string) {
+      await checked(sessionID)
+      await client.session.update({ sessionID, title })
+    },
+
+    /** Deletes a chat with the ones of its helpers. A chat that another engine works on stays. */
+    async remove(sessionID: string) {
+      const session = await checked(sessionID)
+      if (elsewhere(sessionID, session.time, await active())) throw new Error("An agent is still working on this chat")
+      await client.session.remove({ sessionID })
     },
 
     async read(sessionID: string) {
       const session = await checked(sessionID)
       const messages = await conversation(sessionID)
-      const items: { kind: "user" | "assistant"; id: string; text: string; reasoning: string }[] = []
-      for (const message of messages) {
-        if (message.type === "user")
-          items.push({ kind: "user", id: String(message.id), text: message.text, reasoning: "" })
-        if (message.type !== "assistant") continue
-        const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
-        if (text) items.push({ kind: "assistant", id: String(message.id), text, reasoning: "" })
-      }
+      // A side question starts with a copy of its chat. Its own part begins after the note about that.
+      const own = messages.findLastIndex(
+        (message) => message.type === "synthetic" && message.metadata?.notice === "side-thread",
+      )
+      const items = messages.slice(own + 1).flatMap(shown)
       return {
         items,
+        title: session.title,
         agent: session.agent,
         model: session.model,
         elsewhere: elsewhere(sessionID, session.time, await active()),
       }
+    },
+
+    /**
+     * Asks something beside the chat. The answer comes in a chat of its own that knows this one and can look things up,
+     * but is refused every tool that changes something. The agent of this chat goes on meanwhile.
+     */
+    async aside(sessionID: string, question: string) {
+      await checked(sessionID)
+      return { id: String((await client.experimental.session.side.create({ sessionID, question })).id) }
+    },
+
+    /** The side questions of a chat, newest first. */
+    async asides(sessionID: string) {
+      await checked(sessionID)
+      const list = await client.experimental.session.side.list({ sessionID })
+      return list.map((side) => ({
+        id: String(side.id),
+        title: side.title ?? "Side question",
+        updated: Number(side.time.updated),
+      }))
     },
 
     // Fork before a user message. Reverting a session can restore files and is never appropriate here.
@@ -313,12 +389,14 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         providerID: string
         name: string
         variants?: readonly { readonly id: string }[]
+        capabilities?: { readonly input: readonly string[] }
       }): Model => ({
         providerID: String(model.providerID),
         // Not `modelID`: a speed of a model ("…-fast") shares that with the model itself.
         id: model.id,
         name: model.name,
         levels: (model.variants ?? []).map((variant) => String(variant.id)),
+        pictures: model.capabilities?.input.some((kind) => kind === "image" || kind.startsWith("image/")) ?? false,
       })
       return { models: list.data.map(shape), default: chosen.data ? shape(chosen.data) : undefined }
     },
@@ -444,8 +522,16 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     },
 
     /** `now` hands it to an agent that is at work, before its next step. Otherwise it waits for its turn. */
-    async prompt(sessionID: string, text: string, now = false) {
-      await client.session.prompt({ sessionID, text, ...(now ? { delivery: "steer" as const } : {}) })
+    async prompt(sessionID: string, text: string, now = false, pictures: readonly Picture[] = []) {
+      // Only pictures that are here already. A path or an address would let the page make the engine read a file.
+      if (pictures.some((picture) => !/^data:image\/(png|jpeg|gif|webp);base64,/.test(picture.uri)))
+        throw new Error("Only PNG, JPEG, GIF and WebP pictures can be added")
+      await client.session.prompt({
+        sessionID,
+        text,
+        ...(pictures.length ? { files: pictures.map(({ uri, name }) => ({ uri, name })) } : {}),
+        ...(now ? { delivery: "steer" as const } : {}),
+      })
     },
 
     async switchAgent(sessionID: string, agent: string) {
@@ -603,6 +689,68 @@ function rank(id: string) {
   return index === -1 ? order.length : index
 }
 
+/** Long results are of no use on screen, and a chat can hold hundreds of them. */
+const MAX_OUTPUT = 20_000
+
+/** What a person sees of one message of a chat that is opened again. */
+export function shown(message: Message): Item[] {
+  if (message.type === "user") {
+    const pictures = (message.files ?? []).flatMap((file) =>
+      "data" in file && file.mime.startsWith("image/")
+        ? [{ uri: `data:${file.mime};base64,${file.data}`, name: file.name }]
+        : [],
+    )
+    return [
+      {
+        kind: "user",
+        id: String(message.id),
+        text: message.text,
+        reasoning: "",
+        ...(pictures.length ? { pictures } : {}),
+      },
+    ]
+  }
+  if (message.type !== "assistant") return []
+  const said = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
+  const thoughts = message.content.filter((part) => part.type === "reasoning")
+  const reasoning = thoughts.map((part) => part.text).join("")
+  const thought = thoughts.reduce(
+    (sum, { time }) => sum + (time?.completed ? Number(time.completed) - Number(time.created) : 0),
+    0,
+  )
+  const steps = message.content.flatMap((part): Item[] => {
+    if (part.type !== "tool") return []
+    const state = part.state
+    const done = state.status === "completed"
+    // One that never ended was cut off with its engine.
+    const output = done ? text(state.content) : state.status === "error" ? state.error.message : undefined
+    return [
+      {
+        kind: "tool",
+        id: part.id,
+        name: part.name,
+        status: done ? "done" : "failed",
+        input: state.status === "streaming" ? undefined : state.input,
+        output: output?.slice(0, MAX_OUTPUT),
+      },
+    ]
+  })
+  return [
+    ...(said || reasoning.trim()
+      ? [
+          {
+            kind: "assistant" as const,
+            id: String(message.id),
+            text: said,
+            reasoning,
+            ...(thought > 0 ? { thought } : {}),
+          },
+        ]
+      : []),
+    ...steps,
+  ]
+}
+
 /** The chat a Builder writes a part of a project for (`forChat` in the plugin). Its session is not a child of the chat. */
 function chatOf(session: { readonly metadata?: Readonly<Record<string, unknown>> }) {
   const chat = session.metadata?.cloudforgeChat
@@ -680,15 +828,19 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
   }
   if (event.type === "form.replied" || event.type === "form.cancelled")
     return { type: "answered", sessionID, id: String(data.id), skipped: event.type === "form.cancelled" }
-  if (event.type === "permission.asked")
+  if (event.type === "permission.asked") {
+    const about = (data.metadata ?? {}) as { readonly message?: unknown; readonly required?: unknown }
+    const message = [data.message, about.message].find((item) => typeof item === "string")
     return {
       type: "permission",
       sessionID,
       id: String(data.id),
       action: String(data.action),
       resources: Array.isArray(data.resources) ? data.resources.map(String) : [],
-      message: typeof data.message === "string" ? data.message : undefined,
+      message: message as string | undefined,
+      ...(about.required === true ? { required: true } : {}),
     }
+  }
   return undefined
 }
 
