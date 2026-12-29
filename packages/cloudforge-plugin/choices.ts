@@ -25,8 +25,11 @@ export function hides(tools: readonly string[]) {
   return tools.flatMap((tool) => [tool, `*_${tool}`])
 }
 
+/** The chat beside the canvas is one agent at work. Everything with several agents belongs in the CloudForge Agents window. */
+export type Place = "chat" | "agents"
+
 /** The rules every agent works by. One that is about a tool goes away with that tool, and so do its tokens. */
-const rules: readonly { readonly text: string; readonly needs?: string }[] = [
+const rules: readonly { readonly text: string; readonly needs?: string; readonly only?: Place }[] = [
   { text: "You are working on a CloudForge architecture (Terraform shown as a live diagram in CloudForge Studio)." },
   {
     text: "- Facts about the architecture come only from the cloudforge_* tools, which read CloudForge's engine graph. A message often comes with the part of the graph it is about: use that first, and look something up only when it is not enough.",
@@ -101,6 +104,14 @@ const rules: readonly { readonly text: string; readonly needs?: string }[] = [
     needs: "cloudforge_ssh_key",
   },
   {
+    text: '- This chat is one agent at work, and a large project written in parts is still one agent\'s work. When the user wants several agents beside each other (a team, Codex or Claude Code taking a part, separate tasks at the same time, one agent leading others), say in one sentence that the CloudForge Agents window does that, opened with the command "Open CloudForge Agents", and offer what you can do here alone. Never start another agent program yourself.',
+    only: "chat",
+  },
+  {
+    text: "- You are in the CloudForge Agents window, where several agents work beside each other. Work alone unless the user asks for several agents or for a named one, such as Codex. Then you lead: read \"Lead several agents\" in the skill cloudforge-live-editing and hand out the parts as it says. If your task came from another agent, do that part only and start no agents of your own.",
+    only: "agents",
+  },
+  {
     text: '- Several agents can work on one architecture at once. When the cloudforge_live_* tools are available and cloudforge_live_status says live editing is on, the user has allowed direct edits: claim the blocks you will change with cloudforge_live_claim, take their id and version from cloudforge_explore or cloudforge_live_read, and make small typed edits with cloudforge_live_edit (add, set, rename, replace, remove). To move, arrange or annotate what is on the canvas, use cloudforge_live_canvas: look first, then edit. After a new design look once: "layout" lists what is hard to read, with the edit that fixes it. Never touch a block another agent has claimed; pick other work or wait. Every edit is checked and can be undone in the Restore Center.',
     needs: "cloudforge_live_status",
   },
@@ -109,9 +120,9 @@ const rules: readonly { readonly text: string; readonly needs?: string }[] = [
   },
 ]
 
-export function grounding(off: readonly string[]) {
+export function grounding(off: readonly string[], place: Place) {
   return rules
-    .filter((rule) => !rule.needs || !off.includes(rule.needs))
+    .filter((rule) => (!rule.needs || !off.includes(rule.needs)) && (!rule.only || rule.only === place))
     .map((rule) => rule.text)
     .join("\n")
 }

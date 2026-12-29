@@ -22,6 +22,10 @@ export interface Model {
   readonly providerID: string
   readonly id: string
   readonly name: string
+  /** How much it can be told to think, least first. Empty when it has no such choice. */
+  readonly levels?: readonly string[]
+  /** The chosen one of `levels`. Without it the engine decides. */
+  readonly level?: string
 }
 
 /**
@@ -158,6 +162,47 @@ export interface Breakdown {
   readonly talk: readonly { readonly id: string; readonly tokens: number; readonly items: readonly Part[] }[]
 }
 
+/** One call of the model: what it read, and how much of that it still had from the call before. */
+export interface Step {
+  readonly read: number
+  readonly added: number
+  readonly cached: number
+  /** What most of the added part is, by the id of its group. */
+  readonly group?: string
+  readonly label: string
+}
+
+/** Everything the model reads with the next message of a chat, and how it came to that. */
+export interface ContextUse extends Breakdown {
+  readonly model?: string
+  /** What the model counted, against the engine's own estimate of the parts. 0 when it never answered. */
+  readonly counted: number
+  readonly estimated: number
+  readonly groups: readonly {
+    readonly id: string
+    readonly tokens: number
+    readonly count: number
+    readonly items: readonly Part[]
+  }[]
+  /** Tokens of the last answer that were read again at the lower price, and all tokens it read. */
+  readonly cache: { readonly last: number; readonly lastAll: number; readonly chat: number; readonly chatAll: number }
+  readonly steps: readonly Step[]
+  /** How often the start of the chat was summed up. */
+  readonly summaries: number
+  /** What the chat cost so far in US dollars, when the price of the model is known. */
+  readonly cost: number
+}
+
+/** A chat in the list of earlier ones. */
+export interface Chat {
+  readonly id: string
+  readonly title: string
+  readonly updated: number
+  readonly model?: string
+  /** An agent works on it in another program, such as CloudForge Agents. */
+  readonly elsewhere: boolean
+}
+
 type Message = Awaited<ReturnType<ReturnType<typeof OpenCode.make>["message"]["list"]>>["data"][number]
 
 export function connect(engine: Pick<Engine.Running, "url" | "headers">, directory: string) {
@@ -192,14 +237,31 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     return false
   }
 
+  /** The chats this engine works on. CloudForge Agents has engines of its own on the same data. */
+  const active = () =>
+    client.session.active().then(
+      (list) => new Set(Object.keys(list)),
+      () => new Set<string>(),
+    )
+  type Times = { readonly busy?: number; readonly idle?: number }
+  // The engine that runs a chat writes down when it began and when it ended. Two engines must not work on one chat.
+  const elsewhere = (id: string, time: Times, own: ReadonlySet<string>) =>
+    time.busy !== undefined && time.busy > (time.idle ?? 0) && !own.has(id)
+
   return {
-    async history(search?: string) {
-      const page = await client.session.list({ directory, search, limit: 100, order: "desc" })
+    async history(search?: string): Promise<Chat[]> {
+      const [page, own] = await Promise.all([
+        client.session.list({ directory, search, limit: 100, order: "desc" }),
+        active(),
+      ])
       return page.data
         .filter((s) => local(s.location.directory) && !s.parentID && !chatOf(s))
         .map((s) => ({
           id: String(s.id),
           title: s.title ?? "Untitled chat",
+          updated: Number(s.time.updated),
+          model: s.model ? String(s.model.id) : undefined,
+          elsewhere: elsewhere(String(s.id), s.time, own),
         }))
     },
 
@@ -214,7 +276,12 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
         if (text) items.push({ kind: "assistant", id: String(message.id), text, reasoning: "" })
       }
-      return { items, agent: session.agent, model: session.model }
+      return {
+        items,
+        agent: session.agent,
+        model: session.model,
+        elsewhere: elsewhere(sessionID, session.time, await active()),
+      }
     },
 
     // Fork before a user message. Reverting a session can restore files and is never appropriate here.
@@ -241,11 +308,17 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
 
     async models(): Promise<{ readonly models: Model[]; readonly default?: Model }> {
       const [list, chosen] = await Promise.all([client.model.list({ location }), client.model.default({ location })])
-      const shape = (model: { id: string; providerID: string; name: string }) => ({
+      const shape = (model: {
+        id: string
+        providerID: string
+        name: string
+        variants?: readonly { readonly id: string }[]
+      }): Model => ({
         providerID: String(model.providerID),
         // Not `modelID`: a speed of a model ("…-fast") shares that with the model itself.
         id: model.id,
         name: model.name,
+        levels: (model.variants ?? []).map((variant) => String(variant.id)),
       })
       return { models: list.data.map(shape), default: chosen.data ? shape(chosen.data) : undefined }
     },
@@ -365,13 +438,14 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         location,
         agent: input.agent,
         title: input.title,
-        model: input.model ? { id: input.model.id, providerID: input.model.providerID } : undefined,
+        model: input.model ? chosen(input.model) : undefined,
       })
       return { id: String(session.id) }
     },
 
-    async prompt(sessionID: string, text: string) {
-      await client.session.prompt({ sessionID, text })
+    /** `now` hands it to an agent that is at work, before its next step. Otherwise it waits for its turn. */
+    async prompt(sessionID: string, text: string, now = false) {
+      await client.session.prompt({ sessionID, text, ...(now ? { delivery: "steer" as const } : {}) })
     },
 
     async switchAgent(sessionID: string, agent: string) {
@@ -379,7 +453,7 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     },
 
     async switchModel(sessionID: string, model: Model) {
-      await client.session.switchModel({ sessionID, model: { id: model.id, providerID: model.providerID } })
+      await client.session.switchModel({ sessionID, model: chosen(model) })
     },
 
     async interrupt(sessionID: string) {
@@ -413,6 +487,54 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         rules: prompt.system.map(part),
         tools: prompt.tools.map(part),
         talk: buckets.map((bucket) => ({ id: bucket.id, tokens: bucket.tokens, items: bucket.items.map(part) })),
+      }
+    },
+
+    /** The same with all groups, each call of the model and what was read again: the page about one chat. */
+    async context(sessionID: string): Promise<ContextUse> {
+      const [usage, session] = await Promise.all([
+        client.experimental.session.contextUsage({ sessionID, topItems: 12 }),
+        client.session.get({ sessionID }),
+      ])
+      const { window, prompt, cache } = usage
+      const part = (item: { readonly label: string; readonly tokens: number }) => ({
+        name: item.label,
+        tokens: item.tokens,
+      })
+      const all = (tokens: typeof cache.last) => tokens.input + tokens.cacheRead + tokens.cacheWrite
+      const groups = usage.buckets.map((bucket) => ({
+        id: bucket.id,
+        tokens: bucket.tokens,
+        count: bucket.count,
+        items: bucket.items.map(part),
+      }))
+      return {
+        used: window.measured ? window.measured + window.lastOutput : usage.estimatedTotal,
+        measured: window.measured > 0,
+        limit: window.limit,
+        full: window.compactionTrigger ?? window.limit,
+        rules: prompt.system.map(part),
+        tools: prompt.tools.map(part),
+        talk: groups,
+        model: window.model ? String(window.model.id) : undefined,
+        counted: window.measured,
+        estimated: usage.estimatedTotal,
+        groups,
+        cache: {
+          last: cache.last.cacheRead,
+          lastAll: all(cache.last),
+          chat: cache.session.cacheRead,
+          chatAll: all(cache.session),
+        },
+        steps: usage.steps.map((step) => ({
+          read: step.prompt,
+          added: step.delta,
+          cached: step.cacheRead,
+          group: step.primary,
+          label: step.label,
+        })),
+        summaries: usage.compactionCount,
+        cost: session.cost,
       }
     },
 
@@ -469,6 +591,10 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
 }
 
 export type Connection = ReturnType<typeof connect>
+
+function chosen(model: Model) {
+  return { id: model.id, providerID: model.providerID, ...(model.level ? { variant: model.level } : {}) }
+}
 
 const order = ["architect", "troubleshooter", "build", "plan", "teach"]
 

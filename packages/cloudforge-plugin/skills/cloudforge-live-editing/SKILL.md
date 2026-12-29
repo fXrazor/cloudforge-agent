@@ -1,12 +1,22 @@
 ---
 name: cloudforge-live-editing
 description: Work on one architecture with several agents at once, without overwriting each other.
-version: 1.3.0
+version: 1.4.0
 ---
 
 # Live editing
 
 Work on one architecture with several agents at once, without overwriting each other. It needs the cloudforge_live_* tools and the user's switch in the Agents tab.
+
+## Lead several agents
+
+This is for the CloudForge Agents window only, and only when the user asked for several agents. The chat beside the canvas is one agent and sends the user to that window.
+
+The program named in the environment variable ORCA_CLI_COMMAND starts the other agents and brings their results back. Run it with "skills get orchestration" and follow what it prints. If the variable is not there, say that this chat cannot start other agents, and work alone.
+
+Split by blocks, not by files. Each agent gets one area with the addresses it may change, the names that others refer to, what to leave alone and what to report. All of them work in the current workspace, because live editing keeps them apart there and the user sees it on one canvas. A copy of the files in another worktree is not on the canvas. When live editing is off, ask the user to switch it on before you hand out work: proposals of several agents would replace each other.
+
+Start two to four agents, not more than there are separate areas. When they have reported, check what came together and tell the user what each one did. Call the window CloudForge Agents when you talk to the user, never by the name of the program.
 
 ## See who works where
 

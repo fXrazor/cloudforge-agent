@@ -8,6 +8,16 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30, 
 
 **28 December, evening:** pull requests 38 and 39 are on `dev` too. They belong with cloudforge-backend 79 to 82 and cloudforge-code 170 to 175. The OpenCode usage graph has its own thread and is not in here.
 
+## The newest OpenCode, and more for the workbench chat, 28 December 2026
+
+Branch `claude/project-thread-7l0z7m`, open. It goes with the same branch in cloudforge-code, and this one goes first.
+
+- **OpenCode `71b3473cb3` is in** (229 changes after `990ce89a6a`). Three files collided, all in `packages/core/src/plugin/provider/claude-agent`: our own sign-in folder stays, with upstream's new `stamp`, `directoryExists` and `spawnFor`. Upstream's tool for its own API needs the permission `opencode_api`, which our agents do not get.
+- **The database gets two new tables** (`tool_state`). An older engine on the same data ignores them.
+- **`src/studio.ts` has:** `context()` (what fills a chat), `history()` with date and `elsewhere`, `levels` of a model and `level` when a chat is made or switched, and `prompt(…, now)` for an agent at work.
+- **`elsewhere`** means that the chat is busy but not in this engine. The chat and CloudForge Agents run two engines on one store.
+- **Checked:** type checks, the tests of `cloudforge`, `cloudforge-context` and `cloudforge-plugin`, 1,017 tests of `core` around plugins and tool calls, and two real engines on one store. Not tried: Windows, a real model, all tests of `core`.
+
 ## Outside modules are suggestions only, 28 December 2026
 
 `cloudforge_recall` can name a pinned module of Azure Verified Modules, terraform-aws-modules or terraform-google-modules. An agent tells the user about it and never adds it or builds from it. The skill `cloudforge-mcp-workflow` says so.
@@ -32,6 +42,8 @@ Branch `claude/project-thread-ku8ok5`, paired with the same branch in cloudforge
 - The rules every agent works by are the list `rules` in `packages/cloudforge-plugin/choices.ts`, no longer one text in `index.ts`. A rule with `needs` goes away with its tool.
 - A new tool of the service also needs a line in `TOOL_GROUPS` in `extensions/cloudforge/src/aiStudio/agentParts.ts` of cloudforge-code. Otherwise the settings show it under "Other tools".
 - `packages/cloudforge-context/src/canvas-abilities.json` is made by `pnpm abilities` in cloudforge-code. Do not edit it by hand.
+
+- **One agent or several**: the plugin tells an agent whether it is in the chat or in CloudForge Agents (`only` in `choices.ts`). The chat points to the window for several agents, and an agent in the window leads others with Orca's own commands. Do not add orchestration to the chat.
 
 ## Checked and not checked
 

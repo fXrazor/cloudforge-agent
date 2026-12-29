@@ -179,7 +179,7 @@ export default Plugin.define({
     await ctx.agent.transform((editor) => {
       // Live edits and the guide belong to the Agents window. In the chat their rules would only take room.
       const chatOnly = options.scopesFile ? [] : ["cloudforge_live_status", "cloudforge_get_guide"]
-      const rules = grounding([...applied.toolsOff, ...chatOnly])
+      const rules = grounding([...applied.toolsOff, ...chatOnly], options.scopesFile ? "agents" : "chat")
       editor.update(builder, (item) => {
         item.name = "Builder" as typeof item.name
         item.mode = "subagent"

@@ -1,4 +1,4 @@
-import { describe, expect } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -140,6 +140,16 @@ describe("guard", () => {
   )
 })
 
+describe("one agent or several", () => {
+  test("the chat points to CloudForge Agents, and only an agent there may lead others", () => {
+    const [chat, agents] = [grounding([], "chat"), grounding([], "agents")]
+    expect(chat).toContain('the command "Open CloudForge Agents"')
+    expect(chat).not.toContain("Lead several agents")
+    expect(agents).toContain('read "Lead several agents" in the skill cloudforge-live-editing')
+    expect(agents).not.toContain("This chat is one agent at work")
+  })
+})
+
 describe("what the person turned off", () => {
   it.live("takes a tool and its rule from every agent and hides a skill, also after a change", () =>
     Effect.gen(function* () {
@@ -180,14 +190,14 @@ describe("what the person turned off", () => {
       expect(choices(file)).toEqual({ skillsOff: [], toolsOff: [] })
       writeFileSync(file, "{")
       expect(choices(file)).toEqual({ skillsOff: [], toolsOff: [] })
-      expect(grounding([])).toContain("cloudforge_superpower")
-      expect(grounding(["cloudforge_superpower"])).not.toContain("cloudforge_superpower")
+      expect(grounding([], "agents")).toContain("cloudforge_superpower")
+      expect(grounding(["cloudforge_superpower"], "agents")).not.toContain("cloudforge_superpower")
       // An agent asks for a key and never makes a secret itself.
-      expect(grounding([])).toContain("never use tls_private_key or random_password")
-      expect(grounding(["cloudforge_ssh_key"])).not.toContain("cloudforge_ssh_key")
+      expect(grounding([], "agents")).toContain("never use tls_private_key or random_password")
+      expect(grounding(["cloudforge_ssh_key"], "agents")).not.toContain("cloudforge_ssh_key")
       // Looking up what CloudForge can do was the slow first step of a build.
-      expect(grounding([])).toContain("Never call it on the way to a build")
-      expect(grounding(["cloudforge_get_guide"])).not.toContain("cloudforge_get_guide")
+      expect(grounding([], "agents")).toContain("Never call it on the way to a build")
+      expect(grounding(["cloudforge_get_guide"], "agents")).not.toContain("cloudforge_get_guide")
     }),
   )
 })
