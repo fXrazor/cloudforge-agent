@@ -8,9 +8,20 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30, 
 
 **28 December, evening:** pull requests 38 and 39 are on `dev` too. They belong with cloudforge-backend 79 to 82 and cloudforge-code 170 to 175. The OpenCode usage graph has its own thread and is not in here.
 
+## Agents of the chat that work together, 29 December 2026
+
+Pull request 43, open. It goes with cloudforge-code 182, and this one goes first. The reasons are decisions 82 and 83 there.
+
+- **`cloudforge_ask_agents`** (`packages/cloudforge-plugin/team.ts`): the agent of the chat gives up to four parts to the Reviewer, the Writer, the Troubleshooter, the Architect or an agent the person wrote. `after` names earlier parts, whose reports it then reads. `helperRules` keeps a helper from changing, running, asking and handing on. The tool is not there in CloudForge Agents, where the engine's `subagent` does this.
+- **The Writer** is a new agent. It gives its pages as `<page>` blocks in its report, and the desktop files them. Where it has `cloudforge_write_page` it uses that.
+- **`cloudforge_project` takes `pages`**: up to three, written while the Builders build. `pagesNotWritten` in the answer names what failed.
+- **For the desktop:** `team` on a tool item and its events (who, task, waiting, working, done or failed, what it does now, report), also in a chat that is opened again, and `mates()` for the list.
+
+Checked: type checks, 24 tests of the plugin, 12 of `studio.test.ts` with the real engine and a stand-in model, and the bundle. Not tried: Windows, a real model.
+
 ## More of the engine for the workbench chat, 29 December 2026
 
-Branch `claude/project-thread-nhc8wa`, open. It goes with the same branch in cloudforge-code, and this one goes first.
+Pull request 42, merged on 29 December.
 
 `src/studio.ts` has: `history(search, everywhere)` for the chats of every architecture with their `directory`, `rename`, `remove` (refused while another engine works on the chat), `read` with the steps, the thinking and its time, the pictures and the title of a chat, `prompt(…, pictures)` for PNG, JPEG, GIF and WebP as data only, and `pictures` on a model. 
 
