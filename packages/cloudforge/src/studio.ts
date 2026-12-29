@@ -78,11 +78,12 @@ export type Item =
     }
 
 /**
- * Subscriptions a person can use in AI Studio besides CloudForge's own model bridge: Claude (the Claude Code login on
- * this computer, run through the Claude Agent SDK with only the engine's tools) and ChatGPT (sign in with ChatGPT,
- * which gives the Codex models). Either way the CloudForge agents, tools and edit guard stay the same.
+ * Subscriptions and OAuth sign-ins a person can use in AI Studio besides CloudForge's own model bridge: Claude (Claude
+ * Code login), ChatGPT (Codex), Google AI Ultra plan, GitHub Copilot, and OpenCode. Either way the CloudForge agents,
+ * tools and edit guard stay the same.
  */
-export type AccountID = "claude" | "chatgpt"
+export type AccountID = "claude" | "chatgpt" | "google" | "copilot" | "opencode"
+export type OAuthAccountID = Exclude<AccountID, "claude">
 
 export interface Account {
   readonly id: AccountID
@@ -90,6 +91,8 @@ export interface Account {
   readonly providerID: string
   readonly name: string
   readonly connected: boolean
+  /** Account or workspace label reported by the engine when signed in. */
+  readonly label?: string
   /** Why a connected account cannot be used yet, and where to fix it. */
   readonly problem?: { readonly message: string; readonly url?: string }
 }
@@ -112,12 +115,30 @@ export const accounts = {
     providerID: "openai",
     name: "ChatGPT (Codex)",
   },
+  google: {
+    integrationID: "google-ai-plan",
+    methodID: "google",
+    providerID: "google-ai-plan",
+    name: "Google AI Ultra plan",
+  },
+  copilot: {
+    integrationID: "github-copilot",
+    methodID: "device",
+    providerID: "github-copilot",
+    name: "GitHub Copilot",
+  },
+  opencode: {
+    integrationID: "opencode",
+    methodID: "device",
+    providerID: "opencode",
+    name: "OpenCode",
+  },
 } as const
 
 /** The subscriptions whose own command line has been used on this computer. Only looks whether the files are there. */
-export function localLogins(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): AccountID[] {
+export function localLogins(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): ("claude" | "chatgpt")[] {
   const claude = env.CLAUDE_CONFIG_DIR || path.join(home, ".claude")
-  const signs: Record<AccountID, string[]> = {
+  const signs: Record<"claude" | "chatgpt", string[]> = {
     claude: [
       path.join(claude, ".credentials.json"),
       path.join(claude, "settings.json"),
@@ -125,7 +146,7 @@ export function localLogins(env: NodeJS.ProcessEnv = process.env, home = os.home
     ],
     chatgpt: [path.join(env.CODEX_HOME || path.join(home, ".codex"), "auth.json")],
   }
-  return (Object.keys(signs) as AccountID[]).filter((id) => signs[id].some((file) => existsSync(file)))
+  return (Object.keys(signs) as ("claude" | "chatgpt")[]).filter((id) => signs[id].some((file) => existsSync(file)))
 }
 
 /** What the Studio panel draws. Every event names its session. */
@@ -281,12 +302,12 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
   }
 
   /** The engine loads its providers in the background, so a sign-in method can be missing for the first seconds. */
-  async function offered(id: AccountID) {
-    const method = id === "claude" ? accounts.claude.methodID : accounts.chatgpt.localMethodID
+  async function offered(id: AccountID, method?: string) {
+    const wanted = method ?? (id === "chatgpt" ? accounts.chatgpt.localMethodID : accounts[id].methodID)
     for (const deadline = Date.now() + 15_000; Date.now() < deadline; ) {
       const list = await client.integration.list({ location })
       const info = list.data.find((item) => String(item.id) === accounts[id].integrationID)
-      if (info?.methods.some((item) => "id" in item && String(item.id) === method)) return true
+      if (info?.methods.some((item) => "id" in item && String(item.id) === wanted)) return true
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
     return false
@@ -427,8 +448,8 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
     },
 
     /**
-     * Claude and ChatGPT as the engine sees them. ChatGPT counts only when signed in with ChatGPT: an OpenAI API key in
-     * the environment is not a subscription and must not route prompts by surprise.
+     * Subscription and OAuth accounts as the engine sees them. OAuth providers count only OAuth credentials: an API key
+     * in the environment is not a subscription and must not route prompts by surprise.
      */
     async accounts(): Promise<Account[]> {
       const list = await client.integration.list({ location })
@@ -436,15 +457,18 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
         const spec = accounts[id]
         const info = list.data.find((item) => String(item.id) === spec.integrationID)
         const connections = (info?.connections ?? []).filter((connection) =>
-          id === "chatgpt" ? connection.type === "credential" && connection.method === "oauth" : true,
+          id === "claude" ? true : connection.type === "credential" && connection.method === "oauth",
         )
         // The first connection is the one in use; a problem of an older one does not matter.
-        const status = connections[0]?.status
+        const first = connections[0]
+        const status = first?.status
+        const label = first && "label" in first && typeof first.label === "string" && first.label ? first.label : undefined
         return {
           id,
           providerID: spec.providerID,
           name: spec.name,
           connected: connections.length > 0,
+          ...(label ? { label } : {}),
           problem: status ? { message: status.message, url: status.url } : undefined,
         }
       })
@@ -454,8 +478,10 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
      * Connects the subscriptions this computer is already signed in to, without asking: Claude Code and Codex. Returns
      * what it tried to connect; `accounts` then says whether it works. An account that is connected is left alone.
      */
-    async connectLocal(login = localLogins()): Promise<AccountID[]> {
-      const missing = (await this.accounts()).filter((account) => !account.connected && login.includes(account.id))
+    async connectLocal(login: readonly AccountID[] = localLogins()): Promise<AccountID[]> {
+      const missing = (await this.accounts()).filter(
+        (account) => !account.connected && (account.id === "claude" || account.id === "chatgpt") && login.includes(account.id),
+      )
       const tried = await Promise.all(
         missing.map(async (account) => {
           if (!(await offered(account.id))) return []
@@ -482,7 +508,7 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       })
       const deadline = Date.now() + 5000
       while (Date.now() < deadline) {
-        const { status } = await this.signInStatus(String(attempt.data.attemptID))
+        const { status } = await this.signInStatus(String(attempt.data.attemptID), "chatgpt")
         if (status !== "pending") return status === "complete"
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
@@ -498,12 +524,17 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       })
     },
 
-    /** Starts "Sign in with ChatGPT". Open `url` in a browser, then poll `signInStatus` (or `completeSignIn` with a code). */
-    async signInChatGPT(): Promise<SignIn> {
+    /** Starts an OAuth browser or device-code sign-in for ChatGPT, Google AI Ultra, GitHub Copilot, or OpenCode. */
+    async signIn(id: OAuthAccountID, answer?: Readonly<Record<string, string>>): Promise<SignIn> {
+      const spec = accounts[id]
+      if (!(await offered(id, spec.methodID))) {
+        throw new Error(`${spec.name} sign-in is not available in this engine yet.`)
+      }
       const attempt = await client.integration.oauth.connect({
         location,
-        integrationID: accounts.chatgpt.integrationID,
-        methodID: accounts.chatgpt.methodID,
+        integrationID: spec.integrationID,
+        methodID: spec.methodID,
+        ...(answer ? { answer } : {}),
       })
       return {
         attemptID: String(attempt.data.attemptID),
@@ -514,26 +545,54 @@ export function connect(engine: Pick<Engine.Running, "url" | "headers">, directo
       }
     },
 
-    async signInStatus(attemptID: string): Promise<{ readonly status: string; readonly message?: string }> {
+    /** Starts "Sign in with ChatGPT". Open `url` in a browser, then poll `signInStatus` (or `completeSignIn` with a code). */
+    async signInChatGPT(): Promise<SignIn> {
+      return this.signIn("chatgpt")
+    },
+
+    async signInStatus(
+      attemptID: string,
+      id: OAuthAccountID = "chatgpt",
+    ): Promise<{ readonly status: string; readonly message?: string }> {
       const result = await client.integration.oauth.status({
         location,
-        integrationID: accounts.chatgpt.integrationID,
+        integrationID: accounts[id].integrationID,
         attemptID,
       })
       return { status: result.data.status, message: "message" in result.data ? result.data.message : undefined }
     },
 
-    async completeSignIn(attemptID: string, code?: string) {
+    async completeSignIn(attemptID: string, code?: string, id: OAuthAccountID = "chatgpt") {
       await client.integration.oauth.complete({
         location,
-        integrationID: accounts.chatgpt.integrationID,
+        integrationID: accounts[id].integrationID,
         attemptID,
         code,
       })
     },
 
-    async cancelSignIn(attemptID: string) {
-      await client.integration.oauth.cancel({ location, integrationID: accounts.chatgpt.integrationID, attemptID })
+    async cancelSignIn(attemptID: string, id: OAuthAccountID = "chatgpt") {
+      await client.integration.oauth.cancel({ location, integrationID: accounts[id].integrationID, attemptID })
+    },
+
+    /** Disconnects an engine-managed OAuth account by removing its stored credential(s). */
+    async disconnectAccount(id: AccountID): Promise<boolean> {
+      const spec = accounts[id]
+      const list = await client.integration.list({ location })
+      const info = list.data.find((item) => String(item.id) === spec.integrationID)
+      const credentials = (info?.connections ?? []).filter(
+        (connection) =>
+          connection.type === "credential" &&
+          (id === "claude" || connection.method === "oauth") &&
+          "id" in connection &&
+          typeof connection.id === "string",
+      )
+      await Promise.all(
+        credentials.map((connection) =>
+          client.credential.remove({ credentialID: String((connection as { readonly id: string }).id) }),
+        ),
+      )
+      return credentials.length > 0
     },
 
     async create(input: { readonly agent?: string; readonly model?: Model; readonly title?: string }) {
