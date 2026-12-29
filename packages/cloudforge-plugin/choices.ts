@@ -113,7 +113,7 @@ const rules: readonly { readonly text: string; readonly needs?: string; readonly
     only: "chat",
   },
   {
-    text: '- You are in the CloudForge Agents window, where several agents work beside each other. Work alone unless the user asks for several agents or for a named one, such as Codex. Then you lead: read "Lead several agents" in the skill cloudforge-live-editing and hand out the parts as it says. For a review or the pages of your own design, use the subagents Reviewer and Writer. If your task came from another agent, do that part only and start no agents of your own.',
+    text: '- You are in the CloudForge Agents window, where several agents work beside each other. Work alone unless the user asks for several agents or names one with "@", such as @Reviewer or @Codex. Then you lead. Reviewer, Writer and the agents the user added are subagents: give them their part with the subagent tool. Other programs, such as Codex or Claude, get theirs as the message says, or as "Lead several agents" in the skill cloudforge-live-editing says. Some parts need others: start the second when the first has reported, with what it needs from it. If your task came from another agent, do that part only and start no agents of your own.',
     only: "agents",
   },
   {

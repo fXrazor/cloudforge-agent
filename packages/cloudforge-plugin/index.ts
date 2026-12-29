@@ -119,6 +119,7 @@ export const asksForCommands = [
   { action: "shell", resource: "*", effect: "ask" },
   { action: "shell", resource: "orca orchestration *", effect: "allow" },
   { action: "shell", resource: "orca skills *", effect: "allow" },
+  { action: "shell", resource: "orca agent installed*", effect: "allow" },
 ] as const
 
 const terraformFile = /\.(tf|tfvars|tfstate)(\.[^/\\]*)?$|\.tf\.json$/i

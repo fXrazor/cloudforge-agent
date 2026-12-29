@@ -10,11 +10,12 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30, 
 
 ## Agents of the chat that work together, 29 December 2026
 
-Pull request 43, open. It goes with cloudforge-code 182, and this one goes first. The reasons are decisions 82 and 83 there.
+Pull request 43, open. It goes with cloudforge-code 182 and cloudforge-orca 9, and this one goes first. The reasons are decisions 82 and 83 there.
 
 - **`cloudforge_ask_agents`** (`packages/cloudforge-plugin/team.ts`): the agent of the chat gives up to four parts to the Reviewer, the Writer, the Troubleshooter, the Architect or an agent the person wrote. `after` names earlier parts, whose reports it then reads. `helperRules` keeps a helper from changing, running, asking and handing on. The tool is not there in CloudForge Agents, where the engine's `subagent` does this.
 - **The Writer** is a new agent. It gives its pages as `<page>` blocks in its report, and the desktop files them. Where it has `cloudforge_write_page` it uses that.
 - **`cloudforge_project` takes `pages`**: up to three, written while the Builders build. `pagesNotWritten` in the answer names what failed.
+- **CloudForge Agents:** the rule for the window (`choices.ts`) and "Lead several agents" in the skill `cloudforge-live-editing` say who takes a part, with the command that starts another program. The agent no longer loads Orca's long guide first.
 - **For the desktop:** `team` on a tool item and its events (who, task, waiting, working, done or failed, what it does now, report), also in a chat that is opened again, and `mates()` for the list.
 
 Checked: type checks, 24 tests of the plugin, 12 of `studio.test.ts` with the real engine and a stand-in model, and the bundle. Not tried: Windows, a real model.

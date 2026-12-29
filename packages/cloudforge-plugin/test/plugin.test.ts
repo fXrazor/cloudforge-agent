@@ -151,7 +151,8 @@ describe("one agent or several", () => {
     expect(chat).toContain("cloudforge_ask_agents")
     expect(grounding(["cloudforge_ask_agents"], "chat")).not.toContain("You lead the other agents")
     expect(chat).not.toContain("Lead several agents")
-    expect(agents).toContain('read "Lead several agents" in the skill cloudforge-live-editing')
+    expect(agents).toContain('"Lead several agents" in the skill cloudforge-live-editing')
+    expect(agents).toContain("are subagents")
     expect(agents).not.toContain("cloudforge_ask_agents")
   })
 
