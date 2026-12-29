@@ -153,6 +153,8 @@ export type Event =
       readonly action: string
       readonly resources: readonly string[]
       readonly message?: string
+      /** Only a person may answer this one, also when everything else is approved by itself. */
+      readonly required?: boolean
     }
   | {
       /** The agent waits for the person's answer. */
@@ -826,15 +828,19 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
   }
   if (event.type === "form.replied" || event.type === "form.cancelled")
     return { type: "answered", sessionID, id: String(data.id), skipped: event.type === "form.cancelled" }
-  if (event.type === "permission.asked")
+  if (event.type === "permission.asked") {
+    const about = (data.metadata ?? {}) as { readonly message?: unknown; readonly required?: unknown }
+    const message = [data.message, about.message].find((item) => typeof item === "string")
     return {
       type: "permission",
       sessionID,
       id: String(data.id),
       action: String(data.action),
       resources: Array.isArray(data.resources) ? data.resources.map(String) : [],
-      message: typeof data.message === "string" ? data.message : undefined,
+      message: message as string | undefined,
+      ...(about.required === true ? { required: true } : {}),
     }
+  }
   return undefined
 }
 

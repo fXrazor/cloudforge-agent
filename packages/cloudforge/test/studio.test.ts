@@ -362,6 +362,19 @@ describe("Studio", () => {
     { timeout: 120_000 },
   )
 
+  test("marks what only a person may allow, such as handing a side question's task to the agent", () => {
+    const asked = (action: string, metadata?: object) =>
+      Studio.translate(
+        { type: "permission.asked", data: { sessionID: "ses_1", id: "per_1", action, resources: ["*"], metadata } } as never,
+        new Map(),
+      )
+    expect(asked("handoff", { message: "Add a subnet", required: true })).toMatchObject({
+      message: "Add a subnet",
+      required: true,
+    })
+    expect(asked("webfetch")).not.toHaveProperty("required")
+  })
+
   // The chat and CloudForge Agents each run an engine on the same data. A chat that one of them works on is marked for
   // the other, and a copy of it goes on alone. What is said meanwhile reaches the agent before its next step.
   test(
