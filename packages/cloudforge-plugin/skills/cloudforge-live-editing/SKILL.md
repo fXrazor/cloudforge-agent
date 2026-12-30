@@ -1,7 +1,7 @@
 ---
 name: cloudforge-live-editing
 description: Work on one architecture with several agents at once, without overwriting each other.
-version: 1.5.0
+version: 1.6.0
 ---
 
 # Live editing
@@ -41,7 +41,7 @@ Claim only the blocks you will change now, read them, then make small edits: one
 
 ## Work on the drawing
 
-`cloudforge_live_canvas` changes the drawing and never Terraform. Use `op: "look"` and `op: "how"` anytime (even while live editing is off): `"look"` returns the live camera `viewport`, marks visible items with `inView: true`, supports `words: "in view"` or `"selected"`, shows what the user currently selected, and lists what is hard to read with the edit that fixes it; `"how"` finds the right edit and its inputs. Then, with live editing on, send `op: "edit"` with a short note (and `show: true` to gently pan off-screen edited items into view): the edits of one call are one step for the person, and elements glide to their place while they watch. Keep things where the person put them unless asked to tidy, and then use `lay_out` on the box it is about. New resources get their place by themselves. An answer that lists a layout says what your edit made worse: put it right with one more edit. Use notes, frames and a Kanban board to show a plan, not to repeat what the drawing already says.
+`cloudforge_live_canvas` changes the visual drawing (layout, frames, notes, ERD tables, mind maps, Kanban boards, Mermaid diagrams) and never touches Terraform. Use `op: "look"` (add `picture: true` for a live WebP canvas screenshot) and `op: "how"` anytime — even while live editing is off or when the canvas tab is behind CloudForge Agents. `"look"` returns the live camera `viewport`, marks visible items with `inView: true`, supports `words: "in view"` or `"selected"`, shows what the user currently selected, and lists `layout.hardToRead` + ready-to-send `layout.suggestedEdits`. Send `op: "edit"` (works directly in Workbench Chat and whenever Live editing is on in CloudForge Agents) with BOTH `note` and a non-empty `edits` array (e.g. `[{"do":"lay_out","on":"all"}]` or `[{"do":"move","on":"<address>","near":"<other>","side":"right"}]`), plus `show: true` to gently pan off-screen edited items into view: the edits of one call are one `Ctrl+Z` undo step and elements glide smoothly while the person watches. Keep things where the person put them unless asked to tidy. Every edit reply returns `remainingHardToRead` — stop once it reaches `0`.
 
 ## When an edit is refused
 
