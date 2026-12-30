@@ -59,6 +59,7 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
   >()
   const shown = new Map<string, string>()
   const informed = new Set<string>()
+  const agentNames = new Map<string, string>()
 
   // Without CloudForge the message goes to the model as it is.
   const ask = async (body: object): Promise<Record<string, unknown>> => {
@@ -109,12 +110,17 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
         ).content,
       )
 
-    const status = tools.find((tool) => tool.id === build.id.replace(buildTool, "cloudforge_live_status"))
-    const room = status ? await run(status, { name: nameOf(agent) ?? agent }).catch(() => "") : ""
+    let agentName = agentNames.get(sessionID)
+    if (!agentName) {
+      const status = tools.find((tool) => tool.id === build.id.replace(buildTool, "cloudforge_live_status"))
+      const room = status ? await run(status, { name: nameOf(agent) ?? agent }).catch(() => "") : ""
+      agentName = ownName(room) ?? "CloudForge Agent"
+      agentNames.set(sessionID, agentName)
+    }
     const job: { text: string; tool: string; agent: string; own: boolean; quantities?: Quantities } = {
       text,
       tool: build.id,
-      agent: ownName(room) ?? "CloudForge Agent",
+      agent: agentName,
       own: session.model?.providerID === ownModels,
     }
     working.set(sessionID, job)

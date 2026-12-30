@@ -40,6 +40,8 @@ export const toolName = "cloudforge_ask_agents"
 export const forChat = "cloudforgeChat"
 const maxTasks = 4
 const maxReport = 12_000
+/** Bounds a single helper or Builder subagent so one stalled worker never freezes sibling reports or the parent chat. */
+const helperTimeoutMs = 180_000
 
 /** The whole prompt of the Writer. It knows one thing, so it needs none of the rules about building. */
 export const writerInstructions = `You are the Writer in CloudForge. You write the pages that explain an architecture: Markdown, short, for the person who has to understand it and run it. The design may still be being built while you write: go by what the task says is in it.
@@ -238,6 +240,11 @@ export async function helpers(ctx: Context, model?: HelperModel) {
     })
     const stop = () => void ctx.session.interrupt({ sessionID }).catch(() => undefined)
     let enough = false
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      stop()
+    }, helperTimeoutMs)
     if (job.doing) doing.set(sessionID, job.doing)
     call.signal.addEventListener("abort", stop, { once: true })
     try {
@@ -249,6 +256,7 @@ export async function helpers(ctx: Context, model?: HelperModel) {
       await ctx.session.prompt({ sessionID, text: job.text })
       await ctx.session.wait({ sessionID })
       if (call.signal.aborted) throw new Error("Stopped.")
+      if (timedOut) throw new Error("Timed out after 3 minutes.")
       if (enough) return ""
       const said = (await ctx.session.context({ sessionID })).filter((message) => message.type === "assistant")
       const text = said
@@ -258,6 +266,7 @@ export async function helpers(ctx: Context, model?: HelperModel) {
       if (failed && !text) throw new Error(failed)
       return (text ?? "").trim()
     } finally {
+      clearTimeout(timer)
       call.signal.removeEventListener("abort", stop)
       doing.delete(sessionID)
       await ctx.session.remove({ sessionID }).catch(() => undefined)
