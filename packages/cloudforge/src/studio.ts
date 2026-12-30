@@ -170,6 +170,8 @@ export type Event =
       readonly status: "started" | "running" | "done" | "failed"
       readonly input?: unknown
       readonly output?: string
+      /** Live step status while a long-running tool is executing. */
+      readonly progress?: string
       /** The agents that this call put to work, whenever something about them changes. */
       readonly team?: readonly Member[]
     }
@@ -934,13 +936,19 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
     }
   if (event.type === "session.tool.progress") {
     const found = teamOf(data.metadata)
-    if (!found.team) return undefined
+    const meta = (data.metadata ?? {}) as Record<string, unknown>
+    const rawProgress = [meta.progress, meta.status, meta.message].find(
+      (value): value is string => typeof value === "string" && !!value.trim(),
+    )
+    const progress = rawProgress ? rawProgress.trim().slice(0, 160) : undefined
+    if (!found.team && !progress) return undefined
     return {
       type: "tool",
       sessionID,
       id: String(data.id),
       name: names.get(String(data.id)),
       status: "running",
+      ...(progress ? { progress } : {}),
       ...found,
     }
   }
