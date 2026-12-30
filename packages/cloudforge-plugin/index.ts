@@ -112,7 +112,10 @@ const notInChat = [
   "grep",
   "cancel",
   "skill",
-  "cloudforge_cloudforge_live_*",
+  "cloudforge_cloudforge_live_status",
+  "cloudforge_cloudforge_live_claim",
+  "cloudforge_cloudforge_live_read",
+  "cloudforge_cloudforge_live_edit",
   "cloudforge_cloudforge_get_guide",
   "cloudforge_cloudforge_read_architecture_context",
   "cloudforge_cloudforge_get_topology_blueprint",
@@ -205,6 +208,7 @@ export default Plugin.define({
         options.door,
         options.root ?? ctx.location.directory,
         (id) => agents[id as keyof typeof agents]?.name,
+        () => context.graph(),
       )
 
     const owned = load(options.agentDirs ?? [])
