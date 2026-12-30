@@ -154,6 +154,7 @@ export type Event =
   | { readonly type: "busy"; readonly sessionID: string }
   | { readonly type: "idle"; readonly sessionID: string }
   | { readonly type: "failed"; readonly sessionID: string; readonly message: string }
+  | { readonly type: "retrying"; readonly sessionID: string; readonly attempt: number; readonly at: number; readonly message: string }
   /** The engine sums up the start of the chat, by itself or because it was asked to. */
   | { readonly type: "compacting" | "compacted"; readonly sessionID: string }
   | { readonly type: "compactionFailed"; readonly sessionID: string; readonly message: string }
@@ -887,6 +888,14 @@ export function translate(event: Raw, names: Map<string, string>): Event | undef
     return { type: "idle", sessionID }
   if (event.type === "session.execution.failed")
     return { type: "failed", sessionID, message: String((data.error as { message?: string })?.message ?? "Failed") }
+  if (event.type === "session.retry.scheduled")
+    return {
+      type: "retrying",
+      sessionID,
+      attempt: Number(data.attempt ?? 1),
+      at: Number(data.at ?? Date.now()),
+      message: String((data.error as { message?: string })?.message ?? ""),
+    }
   if (event.type === "session.compaction.started") return { type: "compacting", sessionID }
   if (event.type === "session.compaction.ended") return { type: "compacted", sessionID }
   if (event.type === "session.compaction.failed")

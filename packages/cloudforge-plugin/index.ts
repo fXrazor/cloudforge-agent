@@ -284,5 +284,14 @@ export default Plugin.define({
       )
 
     await ctx.permission.hook("evaluate", guard)
+    await ctx.session.hook("retry", (event) => {
+      if (!event.decision.retry) return
+      // CloudForge's bridge already retried transient 429/5xx once; fail fast so the user can switch models immediately.
+      if (event.model.providerID === "cloudforge" || event.attempt > 2) {
+        event.decision = { retry: false }
+        return
+      }
+      if (event.decision.delay > 4000) event.decision = { retry: true, delay: 4000 }
+    })
   },
 })
