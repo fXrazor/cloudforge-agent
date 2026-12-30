@@ -1,7 +1,7 @@
 ---
 name: cloudforge-visual-layout
 description: Make a design that reads well on the canvas. What goes in which box, which way it reads, which lines to draw, and how to check it.
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Visual layout
@@ -32,9 +32,23 @@ Terraform references are drawn already, so do not draw them again. Draw a line o
 
 Use a frame for something the boxes cannot show, such as a trust boundary, a region pair or a phase. Use a note for one decision or one open question, close to what it is about. When colours mean something, add a small legend, and never let colour alone carry the meaning. Steps of a request belong in a flow diagram beside the design and not as twenty numbered lines on it.
 
-## Check it — closed-loop canvas tidy
+## Check it — closed-loop canvas tidy (with live vision)
 
-After a new design or a larger change, call `cloudforge_live_canvas(op: "look")` once. Its `layout` section reports `hardToRead` (overlaps, items sticking out of a box, covered titles, partial frame collisions, or crossed lines) plus a deduplicated `suggestedEdits` array ready to send in one `cloudforge_live_canvas(op: "edit", show: true, edits: ...)` call. Every edit reply returns `remainingHardToRead`: stop once it is `0` (or only user-locked items remain). `lay_out` on one container puts everything in it in columns and moves its neighbours aside; on several elements it arranges those and leaves the inside of each alone. Respect `locked: true` items and what the person already arranged.
+After a new design or a larger change, call `cloudforge_live_canvas(op: "look", picture: true)` once. You receive both:
+- A live WebP screenshot image of the entire canvas (so you can visually spot overlapping edges, piled-up disks, crowded subnets, and hierarchy problems directly).
+- Structured coordinates, `viewport`, `selected`, and `layout` (`hardToRead` covering sibling and cross-container overlaps, items sticking out of boxes, covered titles, partial frame collisions, or crossed lines) plus a deduplicated `suggestedEdits` array.
+
+Send `cloudforge_live_canvas(op: "edit", note: "<short plain summary>", show: true, edits: [...])` — always include BOTH `note` and a non-empty `edits` array. Use `{ "do": "lay_out", "on": "all" }` to tidy the entire canvas (automatically grouping single-VM data disks and attachments into their VM subnets and eliminating overlaps), or `{ "do": "lay_out", "on": "<container>" }` for a single box. Every edit reply returns `remainingHardToRead`: stop once it is `0` (or only user-locked items remain). Respect `locked: true` items and what the person already arranged.
+
+## Miro-style design elements beside Terraform
+
+The canvas is a full visual design board, not only Terraform blocks. Through `cloudforge_live_canvas(op: "edit")` you can also build and edit:
+- **Database diagrams (ERD):** `write_schema` (DBML or SQL `CREATE TABLE`), `edit_table`, `tidy_tables`
+- **Mind maps:** `draw_design` (`what: "mind map"`), `add_branch`, `mind_move`, `mind_layout`
+- **Kanban boards & swimlanes:** `add_board`, `edit_board`, `add_lanes`, `edit_lane`
+- **Whiteboard & docs:** `add_diagram` (Mermaid), `add_frame`, `fit_frame`, `add_note`, `add_shape`, `add_text`, `add_card`, `connect`, `line`, `style`
+
+Place these cleanly beside the cloud containers (using `near` / `side` or `lay_out`) so they never cover Terraform resources or container titles.
 
 ## Keep both dark and light themes readable
 

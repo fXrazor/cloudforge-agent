@@ -2,12 +2,18 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { register } from "../door"
+import type { Graph } from "@cloudforge/context"
+import { architectureSnapshot, register, SNAPSHOT_PREFIX } from "../door"
 
 const output = `{"built": true, "agent": "Architect Otter", "proposalId": "prop-1"}`
 
 /** The engine's hooks and one build tool, with CloudForge's answers by step. */
-async function open(answers: Record<string, object>, session: object = {}, events?: () => AsyncIterable<object>) {
+async function open(
+  answers: Record<string, object>,
+  session: object = {},
+  events?: () => AsyncIterable<object>,
+  getGraph?: () => Graph.Info | undefined,
+) {
   const root = mkdtempSync(path.join(tmpdir(), "cf-door-"))
   writeFileSync(path.join(root, "key"), "k")
   writeFileSync(
@@ -38,7 +44,7 @@ async function open(answers: Record<string, object>, session: object = {}, event
     event: { subscribe: events ?? async function* () {} },
     model: { list: async () => ({ data: [{ providerID: "p", id: "m", variants: [{ id: "high" }, { id: "low" }] }] }) },
   }
-  await register(ctx as never, { url: server.url.href, keyFile: path.join(root, "key") }, root, () => "Architect")
+  await register(ctx as never, { url: server.url.href, keyFile: path.join(root, "key") }, root, () => "Architect", getGraph)
   const send = async (text: string) => {
     const messages: { text: string }[] = []
     await hooks.get("prompt")!({ sessionID: "s", prompt: { text } })
@@ -175,4 +181,69 @@ test("sends the numbers in a message along when the model forgets them", async (
   expect(await before({ title: "x" }, undefined, "other")).toEqual({ title: "x" })
   await door.send("add a key vault")
   door.stop()
+})
+
+test("injects a compact Turn-1 architecture database snapshot once per graph stamp, including for CloudForge own models", async () => {
+  let stamp = "stamp-1"
+  const graph = (): Graph.Info => ({
+    version: 1,
+    name: "Project One Architecture 2",
+    revision: "rev-abc",
+    source: "engine",
+    stamp,
+    builtAt: "2026-12-30T17:00:00Z",
+    nodes: [
+      { id: "file:compute.tf", kind: "file", label: "compute.tf", file: "compute.tf", summary: "" },
+      { id: "provider.azurerm", kind: "provider", label: "provider.azurerm", summary: "" },
+      {
+        id: "azurerm_resource_group.az104rg4",
+        kind: "resource",
+        label: "azurerm_resource_group.az104rg4",
+        type: "azurerm_resource_group",
+        file: "main.tf",
+        line: 1,
+        summary: "",
+      },
+      {
+        id: "azurerm_linux_virtual_machine.az104_vm4_1",
+        kind: "resource",
+        label: "azurerm_linux_virtual_machine.az104_vm4_1",
+        type: "azurerm_linux_virtual_machine",
+        file: "compute.tf",
+        line: 12,
+        summary: "",
+      },
+      { id: "var.location", kind: "variable", label: "var.location", summary: "" },
+      { id: "diagnostic:1", kind: "diagnostic", label: "error: missing_arg", file: "compute.tf", line: 15, summary: "size is required" },
+    ],
+    edges: [
+      { from: "azurerm_linux_virtual_machine.az104_vm4_1", to: "azurerm_resource_group.az104rg4", kind: "references" },
+    ],
+  })
+
+  const snap = architectureSnapshot(graph())!
+  expect(snap).toContain("# Project One Architecture 2 (2 blocks, 1 vars, 0 outputs; source: engine; rev: rev-abc)")
+  expect(snap).toContain("Providers: azurerm")
+  expect(snap).toContain("azurerm_linux_virtual_machine.az104_vm4_1 (compute.tf:12) -> azurerm_resource_group.az104rg4")
+  expect(snap).toContain("Diagnostics (1): error: missing_arg @ compute.tf:15: size is required")
+
+  const own = await open({}, { model: { providerID: "cloudforge" } }, undefined, graph)
+  const first = await own.send("add two vms")
+  expect(first).toHaveLength(1)
+  expect(first[0]).toStartWith(SNAPSHOT_PREFIX)
+  expect(first[0]).toContain("azurerm_linux_virtual_machine.az104_vm4_1")
+
+  // Same stamp on turn 2: do not repeat the snapshot.
+  expect(await own.send("now add a disk")).toEqual([])
+
+  // After an edit changes the graph stamp, send the fresh snapshot once.
+  stamp = "stamp-2"
+  const refreshed = await own.send("check diagnostics")
+  expect(refreshed).toHaveLength(1)
+  expect(refreshed[0]).toStartWith(SNAPSHOT_PREFIX)
+
+  // After compaction, re-inject even if stamp did not change.
+  await own.hooks.get("compaction")!({ sessionID: "s" })
+  expect((await own.send("continue"))[0]).toStartWith(SNAPSHOT_PREFIX)
+  await own.stop()
 })
