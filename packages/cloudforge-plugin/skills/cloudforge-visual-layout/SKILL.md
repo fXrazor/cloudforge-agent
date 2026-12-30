@@ -32,10 +32,18 @@ Terraform references are drawn already, so do not draw them again. Draw a line o
 
 Use a frame for something the boxes cannot show, such as a trust boundary, a region pair or a phase. Use a note for one decision or one open question, close to what it is about. When colours mean something, add a small legend, and never let colour alone carry the meaning. Steps of a request belong in a flow diagram beside the design and not as twenty numbered lines on it.
 
-## Check it
+## Check it — closed-loop canvas tidy
 
-After a new design or a larger change, call cloudforge_live_canvas with op look, once. Its layout lists what lies on something else, sticks out of its box, covers a title or lies under a line, and gives for each the edit that fixes it. Send those edits in one call. lay_out on one container puts everything in it in columns and moves its neighbours aside; on several elements it arranges those and leaves the inside of each alone. Use it on what you added or what the person asked for. What the person arranged stays where it is.
+After a new design or a larger change, call `cloudforge_live_canvas(op: "look")` once. Its `layout` section reports `hardToRead` (overlaps, items sticking out of a box, covered titles, partial frame collisions, or crossed lines) plus a deduplicated `suggestedEdits` array ready to send in one `cloudforge_live_canvas(op: "edit", show: true, edits: ...)` call. Every edit reply returns `remainingHardToRead`: stop once it is `0` (or only user-locked items remain). `lay_out` on one container puts everything in it in columns and moves its neighbours aside; on several elements it arranges those and leaves the inside of each alone. Respect `locked: true` items and what the person already arranged.
 
-## Files and names
+## Keep both dark and light themes readable
 
-Split a large architecture by responsibility: network.tf, security.tf, compute.tf, data.tf, variables.tf, outputs.tf. Use stable Terraform names that tell what a block is for (hub, spoke_app, private_app). A short comment above a block says why it is there.
+Never rely on raw colour alone to convey meaning — always pair colours with clear labels or a short legend. Keep frame borders from partially overlapping sibling frames (nested frames are fine).
+
+## Files and names (code layout)
+
+Keep Terraform code as clean and modular as the drawing:
+- `cloudforge_build` automatically routes new resources into existing topic files when the architecture already uses them (for example new VMs into `compute.tf`, subnets/VNets into `network.tf`, storage into `storage.tf` or `data.tf`).
+- When building a larger brand-new architecture (10+ resources), pass `organizeFiles: true` on `cloudforge_build` so CloudForge splits resources cleanly into `network.tf`, `security.tf`, `compute.tf`, `data.tf`, `monitoring.tf`, `modules.tf`, `variables.tf`, `outputs.tf`, `providers.tf`, and `versions.tf` automatically.
+- To reorganize existing blocks across files without losing comments or formatting, use `cloudforge_live_edit` with `{ "op": "move", "address": "...", "toFile": "network.tf" }`.
+- Use stable Terraform names that tell what a block is for (`hub`, `spoke_app`, `private_app`). A short comment above a block says why it is there.
