@@ -55,6 +55,11 @@ describe("CloudForge plugin", () => {
         engineFile: "hub.json",
         commentsFile: "hub-comments.json",
       })
+      // Subfolders inside an architecture (such as local modules) inherit the enclosing architecture's scope.
+      expect(scoped({ scopesFile }, path.join(hub, "modules", "net"))).toMatchObject({
+        engineFile: "hub.json",
+        commentsFile: "hub-comments.json",
+      })
       expect(scoped({ scopesFile, engineFile: "other.json" }, path.join(folder, "spoke")).engineFile).toBeUndefined()
     }),
   )

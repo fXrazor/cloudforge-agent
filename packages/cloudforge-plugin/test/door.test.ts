@@ -122,6 +122,8 @@ test("gives the model the design without its secrets, once, and lands what it bu
   await door.hooks.get("execute.after")!(event)
   expect(event.result.content).toContain("on the canvas already")
   expect((await door.send("add another"))[0]).not.toContain("azurerm_mssql_server")
+  await door.hooks.get("compaction")!({ sessionID: "s" })
+  expect((await door.send("add one more"))[0]).toContain("azurerm_mssql_server")
   await door.stop()
 })
 
