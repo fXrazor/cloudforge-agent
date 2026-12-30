@@ -80,6 +80,11 @@ export async function register(ctx: Context, door: Door, root: string, nameOf: (
     waiting.set(event.sessionID, event.prompt.text)
   })
 
+  // Compaction drops earlier injected Terraform from the conversation, so allow re-injecting it cleanly.
+  await ctx.session.hook("compaction", (event) => {
+    shown.delete(event.sessionID)
+  })
+
   await ctx.session.hook("experimental.step", async (event) => {
     const sessionID = event.sessionID
     const text = waiting.get(sessionID)

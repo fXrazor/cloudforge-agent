@@ -35,12 +35,22 @@ export interface Options {
   readonly door?: Door
 }
 
-/** The files of the architecture an agent started in, from `scopesFile`. A folder that is not listed gets none. */
+/** The files of the architecture an agent started in (or a subfolder of it), from `scopesFile`. Unlisted folders get none. */
 export function scoped(options: Options, directory: string): Options {
   if (!options.scopesFile) return options
   try {
     const scopes = JSON.parse(readFileSync(options.scopesFile, "utf8")) as Record<string, Partial<Options> | undefined>
-    const found = Object.keys(scopes).find((folder) => path.relative(folder, directory) === "")
+    const norm = (value: string) => {
+      const resolved = path.resolve(value).replace(/[\\/]+$/, "")
+      return process.platform === "win32" ? resolved.toLowerCase() : resolved
+    }
+    const target = norm(directory)
+    const found = Object.keys(scopes)
+      .filter((folder) => {
+        const rel = path.relative(norm(folder), target)
+        return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
+      })
+      .sort((a, b) => norm(b).length - norm(a).length)[0]
     const { engineFile, commentsFile, cache } = (found && scopes[found]) || {}
     return { ...options, engineFile, commentsFile, cache }
   } catch {
@@ -211,8 +221,8 @@ export default Plugin.define({
         // The tool starts it. In a list of helpers it would be started without a part.
         item.hidden = true
         item.permissions.push({ action: "*", resource: "*", effect: "deny" })
-        ;["cloudforge_build", "cloudforge_search_docs"].forEach((tool) =>
-          item.permissions.push({ action: `*${tool}`, resource: "*", effect: "allow" }),
+        ;["cloudforge_build", "cloudforge_explain_resource", "cloudforge_knowledge", "cloudforge_search_docs"].forEach(
+          (tool) => item.permissions.push({ action: `*${tool}`, resource: "*", effect: "allow" }),
         )
       })
       editor.update(writer, (item) => {
