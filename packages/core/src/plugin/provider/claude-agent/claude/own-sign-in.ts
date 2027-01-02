@@ -24,6 +24,27 @@ export function read(configDir: string | undefined): SignIn {
   return { env: pick(settings.env, (name) => VARIABLES.test(name)), settings: pick(settings, (name) => PROGRAMS.includes(name)) }
 }
 
+const REFUSED = /ECONNREFUSED|connection refused/i
+const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/i
+
+/**
+ * Claude Code says "a firewall or proxy may be blocking it" for every refused connection. With a gateway on this computer
+ * the reason is nearly always that the gateway is not running, and nobody can tell that from those words.
+ */
+export function gatewayDown(
+  message: string,
+  baseURL: string | undefined,
+  /** The address comes from Claude Code's own settings, so that is where a person can change it. */
+  fromSettings: boolean,
+): string | undefined {
+  if (!baseURL || !REFUSED.test(message) || !URL.canParse(baseURL)) return
+  const url = new URL(baseURL)
+  if (!LOOPBACK.test(url.hostname)) return
+  // Only the address: the rest of the URL may hold a key.
+  const where = fromSettings ? " That address is ANTHROPIC_BASE_URL in Claude Code's settings.json." : ""
+  return `Claude Code is set to reach its models through a gateway on this computer (${url.host}), and nothing answers there. Start the gateway and try again, or choose a model that is not from Claude.${where}`
+}
+
 function parse(file: string): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""))

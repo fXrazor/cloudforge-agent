@@ -8,6 +8,10 @@ Everything finished is on `dev`, and no pull request is open. Pull requests 30, 
 
 **28 December, evening:** pull requests 38 and 39 are on `dev` too. They belong with cloudforge-backend 79 to 82 and cloudforge-code 170 to 175. The OpenCode usage graph has its own thread and is not in here.
 
+## A Claude gateway that is not running, 1 January 2027
+
+Branch `claude/project-thread-r3vdqe`. Claude Code's own settings can send it to a gateway on the same computer. When that is not running, a chat said "a firewall or proxy may be blocking it (ECONNREFUSED)". `gatewayDown` in `packages/core/src/plugin/provider/claude-agent/claude/own-sign-in.ts` now names the address and says what to do. Only for an address on this computer, and never with the rest of the URL. Checked: type check and the 127 tests of the Claude provider. Not tried: Windows, a real gateway.
+
 ## Sign-in providers: Google AI Ultra, GitHub Copilot, and OpenCode, 29 December 2026
 
 Antigravity, branch `fXrazor/more-signin-providers` (on `5502c868`), draft pull request paired with `cloudforge-code` branch `fXrazor/agent-workspace-providers-and-settings` (not merged, no bundle or installer built).

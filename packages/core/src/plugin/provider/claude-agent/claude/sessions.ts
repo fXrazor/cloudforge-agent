@@ -9,6 +9,7 @@ import type {
 } from "@ai-sdk/provider"
 import { Effect, Fiber, Semaphore } from "effect"
 import { ClaudeIO } from "./io.js"
+import { ClaudeOwnSignIn } from "./own-sign-in.js"
 import { ClaudeProbe } from "./probe.js"
 import type { ClaudeStatus } from "./status.js"
 import { ClaudeQueryOptions } from "./query-options.js"
@@ -178,6 +179,22 @@ export function registry() {
       }),
     )
 
+    // The address is read again for each failure, as a new process reads it.
+    const explain = (message: SDKMessage, request: Request): SDKMessage => {
+      if (message.type !== "result" || !message.is_error) return message
+      const configured = request.connection?.ANTHROPIC_BASE_URL
+      const env = input.io.env()
+      const settings = input.io.signIn?.(request.connection?.CLAUDE_CONFIG_DIR ?? env.CLAUDE_CONFIG_DIR).env.ANTHROPIC_BASE_URL
+      const baseURL = configured ?? settings ?? env.ANTHROPIC_BASE_URL
+      const fromSettings = configured === undefined && settings !== undefined
+      if (message.subtype === "success") {
+        const result = ClaudeOwnSignIn.gatewayDown(message.result, baseURL, fromSettings)
+        return result ? { ...message, result } : message
+      }
+      const error = ClaudeOwnSignIn.gatewayDown(message.errors.join("\n"), baseURL, fromSettings)
+      return error ? { ...message, errors: [error] } : message
+    }
+
     const open = Effect.fn("ClaudeSessions.open")(function* (entry: Entry, request: Request) {
       const starting = !entry.process
       // A cancel can only land while waiting for ready, so a started process is always recorded and stopped.
@@ -335,7 +352,7 @@ export function registry() {
             if (part.type === "tool_result") toolMessages.set(part.tool_use_id, message.uuid)
           }
         }
-        request.emit(message)
+        request.emit(explain(message, request))
       }
 
       let completed = false
